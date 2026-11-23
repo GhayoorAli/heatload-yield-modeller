@@ -1,0 +1,130 @@
+{
+  "id": "rb2-jaz",
+  "name": "RB2 – Air-water heat pump, 3-flat house (1997), WPsmart ID 350",
+  "kind": "jaz",
+  "source": {
+    "title": "WPsmart im Bestand – Schlussbericht (FKZ 03ET1272A)",
+    "publisher": "Fraunhofer ISE (Günther, D. et al.)",
+    "year": 2020,
+    "url": "https://wp-monitoring.ise.fraunhofer.de/wpqs-im-bestand/download/Berichte/BMWi-03ET1272A-WPsmart_im_Bestand-Schlussbericht.pdf",
+    "location": "PDF p. 217 (ID 350 data sheet); system boundary JAZ 3 on PDF p. 145"
+  },
+  "citation": "Fraunhofer ISE: WPsmart im Bestand, Schlussbericht, 2020, PDF p. 217, ID 350: air-water heat pump, radiators, 197 m², 91 kWh/(m²a), DHW share 12 %, mean circuit temperatures 35.8 °C (heating) / 48.5 °C (DHW), heating rod 0 %, JAZ 3 = 3.8 (07/2018–06/2019)",
+  "referenceValue": 3.8,
+  "unit": "–",
+  "tolerance": 0.06,
+  "rationale": "Chosen before any engine run because it is air-water, monovalent (heating rod 0 %, no boiler, stove or solar) and radiator-only, i.e. the heat pump part of the engine without the bivalent split. The report anonymises location and make, so the climate is the 8-city mean temperature of the monitoring period and η_C is calibrated on an independent R290 datasheet (Viessmann Vitocal 250-A, EN 14511), never on the measured JAZ. JAZ 3 includes controls and fan; the engine's COP is compressor-based via EN 14511 COP, which includes the fan.",
+  "inputs": {
+    "spaceHeatKwh": 15775.76,
+    "dhwKwh": 2151.24,
+    "_derivation": "heat use 91 kWh/(m²a) × 197 m² = 17,927 kWh/a; DHW share 12 % → 2,151.24 kWh; space heat 15,775.76 kWh",
+    "spaceSupplyTempC": 35.8,
+    "dhwTempC": 48.5,
+    "heatingLimitC": 15,
+    "_heatingLimitSource": "VDI 3807 heating degree days base 15 °C",
+    "datasheet": [
+      {
+        "sourceTempC": 2,
+        "sinkTempC": 35,
+        "cop": 4.0
+      },
+      {
+        "sourceTempC": 2,
+        "sinkTempC": 35,
+        "cop": 4.0
+      },
+      {
+        "sourceTempC": 2,
+        "sinkTempC": 35,
+        "cop": 3.7
+      },
+      {
+        "sourceTempC": 2,
+        "sinkTempC": 35,
+        "cop": 4.46
+      },
+      {
+        "sourceTempC": 2,
+        "sinkTempC": 35,
+        "cop": 3.98
+      },
+      {
+        "sourceTempC": 7,
+        "sinkTempC": 35,
+        "cop": 5.1
+      },
+      {
+        "sourceTempC": 7,
+        "sinkTempC": 35,
+        "cop": 5.1
+      },
+      {
+        "sourceTempC": 7,
+        "sinkTempC": 35,
+        "cop": 4.9
+      },
+      {
+        "sourceTempC": 7,
+        "sinkTempC": 35,
+        "cop": 5.31
+      },
+      {
+        "sourceTempC": 7,
+        "sinkTempC": 35,
+        "cop": 5.21
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 35,
+        "cop": 3.2
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 35,
+        "cop": 3.0
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 35,
+        "cop": 2.7
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 35,
+        "cop": 3.16
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 35,
+        "cop": 2.97
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 55,
+        "cop": 2.2
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 55,
+        "cop": 2.2
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 55,
+        "cop": 2.1
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 55,
+        "cop": 2.1
+      },
+      {
+        "sourceTempC": -7,
+        "sinkTempC": 55,
+        "cop": 2.3
+      }
+    ],
+    "_datasheetSource": "Viessmann Datenblatt Vitocal 250-A, 6195458 DE, 7/2023, PDF p. 6, sizes 04/06/08/10/13 (230 V), EN 14511; https://www.loebbeshop.de/media/69018/file/static/pdf/viessmann/datenblatt-vitocal-250-a.pdf",
+    "weatherFile": "rb2_hourly.csv"
+  }
+}

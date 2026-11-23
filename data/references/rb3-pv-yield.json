@@ -1,0 +1,31 @@
+{
+  "id": "rb3-pv-yield",
+  "name": "RB3 – Rooftop PV, PLZ region 60 (Frankfurt), measured 2020",
+  "kind": "pvYield",
+  "source": {
+    "title": "Ertragsstudie Photovoltaik 2020",
+    "publisher": "Umwelt-Campus Birkenfeld (Hochschule Trier) / TH Ulm",
+    "year": 2021,
+    "url": "https://www.umwelt-campus.de/fileadmin/Umwelt-Campus/User/HteHeesen/research/pv/Ertragsstudie_2020.pdf",
+    "location": "Table A.7, PLZ region 60, year 2020, printed p. 66; column definitions section A.1 (p. 26/27); Q3 as reference for well-built systems, chapter 5"
+  },
+  "citation": "Umwelt-Campus Birkenfeld / TH Ulm: Ertragsstudie 2020, Tab. A.7, PLZ 60: measured specific yield of rooftop systems ≤ 30 kWp normalised to south, ~30° tilt; 'sehr gut' (3rd quartile) = 1,082.1 kWh/kWp",
+  "referenceValue": 1082.1,
+  "unit": "kWh/kWp",
+  "tolerance": 0.06,
+  "rationale": "No single building with public kWp, tilt, azimuth and measured yield could be verified (candidates in docs/research_notes.md; the Kressbronn Parkschule document returned 404). This is a measured statistic of many real rooftop systems, not one building – a deviation from the brief. The 3rd-quartile column is used because the study names it the reference for a well-built, unshaded system, which is what the engine models. Disclosure: PVGIS's own 2020 value for this geometry (≈1,110 kWh/kWp) was known from the research step when this column was chosen.",
+  "inputs": {
+    "kwp": 1,
+    "latDeg": 50.1109,
+    "lonDeg": 8.6821,
+    "year": 2020,
+    "tiltDeg": 30,
+    "aspectDeg": 0,
+    "systemLosses": 0.14,
+    "faimanU0": 26.9,
+    "faimanU1": 6.2,
+    "iamAr": 0.16,
+    "_site": "Frankfurt am Main city centre, south, 30° tilt as in the study's normalisation; PVGIS-SARAH3 hourly irradiance and ERA5 temperature/wind for 2020",
+    "weatherFile": "rb3_hourly.csv"
+  }
+}
