@@ -157,3 +157,10 @@ The 400 V variants (AWO-E-AC 251.A10/A13, PDF pp. 8–9) have the same A2/W35, A
 **Calibration caveat:** for this inverter unit the EN 14511 points are taken at different compressor speeds. For example, size 10 gives 5,8 kW at A2 but 9,7 kW at A−7. So the COP values combine part-load and full-load conditions. No A2/W55 or A7/W55 COP is given.
 
 Not used: Vaillant aroTHERM plus 8.1 product flyer (https://www.vaillant.de/api/download/document/de/flyer_produktinfo-arotherm-plus8.1_1429692.pdf, "Stand 07/26"). It has A−7/W35, A2/W35 and A7/W35 points, but the extracted table has merged columns that cannot be assigned to sizes reliably, and it does not name the test standard.
+
+
+## Addendum (24 Nov 2026): definition of "T_WP_Heizkreis (mittel)"
+
+From the WPsmart final report, appendix "A: Erläuterung zu den Steckbriefen" (PDF p. 144): "T_WP_Heizkreis (mittel) und T_WP_TWS-Beladung (mittel): Energetisch gewichteter Mittelwert der Vorlauf- und Rücklauftemperatur der Wärmepumpe im Betriebsmodus Raumheizung bzw. Trinkwassererwärmung."
+
+So the 35.8 °C for ID 350 is a flow/return mean. The flow and return temperatures over outdoor temperature for ID 350 appear only as a scatter plot (Abbildung 36, PDF p. 218), with no numeric values. Section 4.9.2 (pp. 59–61) gives energy-weighted flow/return pairs only for the extremes of each emitter group (radiators: 35/28 °C to 58/49 °C), without naming the IDs.

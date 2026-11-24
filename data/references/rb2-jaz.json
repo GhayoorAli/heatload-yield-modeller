@@ -125,6 +125,7 @@
       }
     ],
     "_datasheetSource": "Viessmann Datenblatt Vitocal 250-A, 6195458 DE, 7/2023, PDF p. 6, sizes 04/06/08/10/13 (230 V), EN 14511; https://www.loebbeshop.de/media/69018/file/static/pdf/viessmann/datenblatt-vitocal-250-a.pdf",
-    "weatherFile": "rb2_hourly.csv"
+    "weatherFile": "rb2_hourly.csv",
+    "_spaceSupplyTempNote": "WPsmart appendix legend (PDF p. 144): 'T_WP_Heizkreis (mittel)' is the energy-weighted mean of flow AND return temperature, so 35.8 °C is below the condenser outlet (flow) temperature that the engine's COP and the EN 14511 calibration refer to. ID 350's flow temperature is only shown graphically (Abbildung 36, PDF p. 218), not as a number, so the documented mean is used unchanged."
   }
 }

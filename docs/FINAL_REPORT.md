@@ -116,7 +116,11 @@ The result is still 4.11 against the measured 3.8 (+8.3 %). Likely causes, all p
 
 None of these may be tuned on the reference. The options are:
 
-1. **Model the sink temperature as the flow temperature,** if the WPsmart report documents flow or return temperatures for ID 350. If it does, this uses documented inputs only. Needs one more read of the report.
+1. **Model the sink temperature as the flow temperature.** *Checked on 24 Nov 2026.*
+   - **Finding:** the report's appendix legend (PDF p. 144) defines "T_WP_Heizkreis (mittel)" as the **energy-weighted mean of flow and return temperature**. So the documented 35.8 °C is below the condenser outlet (flow) temperature, which is what the engine's COP and the EN 14511 calibration ("W35" = outlet) refer to. This is a real input mismatch and a credible cause of the overestimate.
+   - **Blocker:** ID 350's flow temperature is **not stated as a number**. It appears only in a scatter plot (Abbildung 36, PDF p. 218), where flow sits roughly 4–6 K above return. Reading a value off that plot would mean approximating a source value, which the brief forbids. So the engine inputs are unchanged.
+   - **Rough indication (not run, not used):** with a flow temperature about 2.5 K above the documented mean, COP falls by roughly 6 %, which would put RB2 near +2 %. That estimate rests on reading the plot.
+   - **Ways to make it documented:** obtain the numeric flow/return data for ID 350 from Fraunhofer ISE (the WP-Monitor project publishes per-building data on request), or digitise Abbildung 36 with an explicit disclosure. The second would need your explicit OK.
 2. **Add EN 14825 part-load degradation** (default C_d = 0.9) for all buildings. It is standard-sourced, and it lowers every JAZ in the portfolio.
 3. **Add controls and standby electricity** at a sourced value (for example from the same report's measured standby) to a JAZ 3-style boundary for all buildings. This changes the portfolio JAZ definition, and Project 1's `seasonalCop` with it.
 4. **Choose a different reference** whose system boundary and inputs match the engine better (for example a monitored building that reports flow temperature and compressor-only SPF), with the rationale written down before running it. ID 349 from the same report has not been run, deliberately.
