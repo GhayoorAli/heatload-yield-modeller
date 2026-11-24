@@ -2,8 +2,8 @@
 
 Hourly heat load, heat pump Jahresarbeitszahl (JAZ) and PV self-consumption for 40 sample office buildings in 8 German cities. It simulates one weather year (8,760 h) per building and validates against 3 published reference buildings with a ±6 % limit. Results can be sent with one click to Project 1, the [Retrofit IRR Checker](../retrofit-irr-checker), as a ready-to-evaluate business case.
 
-> **Validation status:** RB1 (heat load) **0.0 %** ✓, RB3 (PV yield) **+3.1 %** ✓, RB2 (heat pump JAZ) **+8.3 %** ✗.
-> RB2 is outside the 6 % limit after the allowed modelling improvements. Its test fails on purpose; see [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md).
+> **Validation status:** RB1 (heat load) **0.0 %** ✓, RB2 (heat pump JAZ) **+1.2 %** ✓, RB3 (PV yield) **+3.1 %** ✓.
+> RB2's flow temperature is partly digitised from a published plot (disclosed; see [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md#rb2-resolution)).
 
 ## Quick start
 
@@ -262,6 +262,7 @@ uv run python fetch_pvgis.py          # 24 PVGIS calls (cached in data/raw/pvgis
 uv run python build_profiles.py       # profiles.csv (G1, office DHW, GKO per city; UTC, each sums to 1)
 uv run python generate_buildings.py   # buildings.csv (40 buildings, deterministic)
 uv run python fetch_references.py     # reference weather for RB2 and RB3
+uv run python digitise_rb2.py         # RB2 flow temperature from the report's Abbildung 36 (needs poppler's pdftoppm)
 uv run pytest -q
 cd .. && pnpm db:seed
 ```

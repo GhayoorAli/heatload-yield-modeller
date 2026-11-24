@@ -9,16 +9,16 @@
     "url": "https://wp-monitoring.ise.fraunhofer.de/wpqs-im-bestand/download/Berichte/BMWi-03ET1272A-WPsmart_im_Bestand-Schlussbericht.pdf",
     "location": "PDF p. 217 (ID 350 data sheet); system boundary JAZ 3 on PDF p. 145"
   },
-  "citation": "Fraunhofer ISE: WPsmart im Bestand, Schlussbericht, 2020, PDF p. 217, ID 350: air-water heat pump, radiators, 197 m², 91 kWh/(m²a), DHW share 12 %, mean circuit temperatures 35.8 °C (heating) / 48.5 °C (DHW), heating rod 0 %, JAZ 3 = 3.8 (07/2018–06/2019)",
+  "citation": "Fraunhofer ISE: WPsmart im Bestand, Schlussbericht, 2020, PDF p. 217, ID 350: air-water heat pump, radiators, 197 m², 91 kWh/(m²a), DHW share 12 %, mean flow/return temperatures 35.8 °C (heating) / 48.5 °C (DHW), flow temperature digitised from Abbildung 36, heating rod 0 %, JAZ 3 = 3.8 (07/2018–06/2019)",
   "referenceValue": 3.8,
   "unit": "–",
   "tolerance": 0.06,
-  "rationale": "Chosen before any engine run because it is air-water, monovalent (heating rod 0 %, no boiler, stove or solar) and radiator-only, i.e. the heat pump part of the engine without the bivalent split. The report anonymises location and make, so the climate is the 8-city mean temperature of the monitoring period and η_C is calibrated on an independent R290 datasheet (Viessmann Vitocal 250-A, EN 14511), never on the measured JAZ. JAZ 3 includes controls and fan; the engine's COP is compressor-based via EN 14511 COP, which includes the fan.",
+  "rationale": "Chosen before any engine run because it is air-water, monovalent (heating rod 0 %, no boiler, stove or solar) and radiator-only, i.e. the heat pump part of the engine without the bivalent split. The report anonymises location and make, so the climate is the 8-city mean temperature of the monitoring period and η_C is calibrated on an independent R290 datasheet (Viessmann Vitocal 250-A, EN 14511), never on the measured JAZ. JAZ 3 includes controls and fan; the engine's COP is compressor-based via EN 14511 COP, which includes the fan. The space-heating sink temperature is the flow temperature (38.7 °C) derived from the documented flow/return mean plus half the spread digitised from the report's Abbildung 36; see inputs._spaceSupplyTempDerivation.",
   "inputs": {
     "spaceHeatKwh": 15775.76,
     "dhwKwh": 2151.24,
     "_derivation": "heat use 91 kWh/(m²a) × 197 m² = 17,927 kWh/a; DHW share 12 % → 2,151.24 kWh; space heat 15,775.76 kWh",
-    "spaceSupplyTempC": 35.8,
+    "spaceSupplyTempC": 38.7,
     "dhwTempC": 48.5,
     "heatingLimitC": 15,
     "_heatingLimitSource": "VDI 3807 heating degree days base 15 °C",
@@ -126,6 +126,7 @@
     ],
     "_datasheetSource": "Viessmann Datenblatt Vitocal 250-A, 6195458 DE, 7/2023, PDF p. 6, sizes 04/06/08/10/13 (230 V), EN 14511; https://www.loebbeshop.de/media/69018/file/static/pdf/viessmann/datenblatt-vitocal-250-a.pdf",
     "weatherFile": "rb2_hourly.csv",
-    "_spaceSupplyTempNote": "WPsmart appendix legend (PDF p. 144): 'T_WP_Heizkreis (mittel)' is the energy-weighted mean of flow AND return temperature, so 35.8 °C is below the condenser outlet (flow) temperature that the engine's COP and the EN 14511 calibration refer to. ID 350's flow temperature is only shown graphically (Abbildung 36, PDF p. 218), not as a number, so the documented mean is used unchanged."
+    "_spaceSupplyTempDerivation": "Flow (condenser outlet) temperature = documented T_WP_Heizkreis (mittel) 35.8 °C (energy-weighted mean of flow and return, legend PDF p. 144) + half the flow−return spread. Spread 5.80 K = degree-hour-weighted mean of 1 K bins DIGITISED from Abbildung 36 (PDF p. 218) by pipeline/digitise_rb2.py; points in data/references/rb2_abb36_digitised.csv. Check: the digitised weighted circuit mean is 35.45 °C vs the documented 35.8 °C. This input is an approximation read from a published plot, approved by the project owner and disclosed in docs/FINAL_REPORT.md.",
+    "_dhwTempNote": "48.5 °C is likewise a flow/return mean for DHW charging; no DHW plot is published, so it is used unchanged (conservative: overstates DHW COP slightly)."
   }
 }

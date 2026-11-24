@@ -62,3 +62,6 @@ __pycache__/
 
 # vitest reporter output
 /.vitest/
+
+# cached third-party report used by pipeline/digitise_rb2.py (not redistributed)
+/data/raw/references/wpsmart*

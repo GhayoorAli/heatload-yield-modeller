@@ -76,6 +76,7 @@ test.describe("validation", () => {
     await expect(page.getByRole("rowheader", { name: /RB2/ })).toBeVisible();
     await expect(page.getByRole("rowheader", { name: /RB3/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Source:/ })).toHaveCount(3);
+    await expect(page.getByText("3 of 3 within tolerance")).toBeVisible();
     await page.getByRole("button", { name: "Run and store validation" }).click();
     await expect(page.getByText("Never stored")).toHaveCount(0);
   });

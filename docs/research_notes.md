@@ -164,3 +164,5 @@ Not used: Vaillant aroTHERM plus 8.1 product flyer (https://www.vaillant.de/api/
 From the WPsmart final report, appendix "A: Erläuterung zu den Steckbriefen" (PDF p. 144): "T_WP_Heizkreis (mittel) und T_WP_TWS-Beladung (mittel): Energetisch gewichteter Mittelwert der Vorlauf- und Rücklauftemperatur der Wärmepumpe im Betriebsmodus Raumheizung bzw. Trinkwassererwärmung."
 
 So the 35.8 °C for ID 350 is a flow/return mean. The flow and return temperatures over outdoor temperature for ID 350 appear only as a scatter plot (Abbildung 36, PDF p. 218), with no numeric values. Section 4.9.2 (pp. 59–61) gives energy-weighted flow/return pairs only for the extremes of each emitter group (radiators: 35/28 °C to 58/49 °C), without naming the IDs.
+
+**Follow-up (approved digitisation).** `pipeline/digitise_rb2.py` digitises Abbildung 36. The weighted flow−return spread is 5.80 K, giving a flow temperature of 38.7 °C. Check: the digitised weighted circuit mean is 35.45 °C, against the documented 35.8 °C.
