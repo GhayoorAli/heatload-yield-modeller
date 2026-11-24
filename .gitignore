@@ -59,3 +59,6 @@ next-env.d.ts
 /pipeline/.venv/
 __pycache__/
 .pytest_cache/
+
+# vitest reporter output
+/.vitest/

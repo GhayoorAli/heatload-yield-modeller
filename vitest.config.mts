@@ -31,6 +31,8 @@ export default defineConfig({
       provider: "v8",
       include: ["src/domain/**", "src/server/**"],
       exclude: ["**/*.test.ts", "**/index.ts", "**/testFixtures.ts"],
+      // Build brief: ≥ 90 % lines in the pure engine.
+      thresholds: { "src/domain/**": { lines: 90 } },
     },
   },
 });

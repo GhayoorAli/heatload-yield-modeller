@@ -76,7 +76,7 @@ describe("simulate: heat pump results", () => {
   });
 });
 
-describe("simulate: electricity balance", () => {
+describe("formula: load", () => {
   const r = simulate(SAMPLE_BUILDING, syntheticClimate(), FLAT_PROFILES, a).annual;
 
   it("sums the load from building electricity and heat pump electricity", () => {

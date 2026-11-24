@@ -79,6 +79,7 @@ export interface AnnualResult {
   designHeatLoadKw: number;
   specificDesignHeatLoadWm2: number;
   heatingLimitC: number;
+  bivalencePointC: number;
   spaceHeatKwh: number;
   dhwKwh: number;
   heatDemandKwh: number;
@@ -294,6 +295,7 @@ export function simulate(building: BuildingSpec, climate: Climate, profiles: Pro
       designHeatLoadKw: designLoadKw,
       specificDesignHeatLoadWm2: (designLoadKw * 1000) / building.bgfM2,
       heatingLimitC: limitC,
+      bivalencePointC: a.bivalencePointC,
       spaceHeatKwh: totals.space,
       dhwKwh: totals.dhw,
       heatDemandKwh,

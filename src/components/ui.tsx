@@ -44,7 +44,7 @@ const STATUS_ICONS: Record<Status, string> = { good: "✓", critical: "✕", war
 /** Status is always shown with an icon and a label, never by colour alone. */
 export function StatusBadge({ status, children }: { status: Status; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_STYLES[status]}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_STYLES[status]}`}>
       <span aria-hidden>{STATUS_ICONS[status]}</span>
       {children}
     </span>

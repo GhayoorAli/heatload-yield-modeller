@@ -89,9 +89,14 @@ export function createValidationService(deps: { db: Database; loadSeries: Series
       return (await db.select().from(referenceCases).orderBy(referenceCases.id)).map(toReference);
     },
 
-    /** Runs all references, stores one validation_runs row each, returns the results. */
+    /** Evaluates all references without storing anything. */
+    async evaluate(): Promise<ValidationResult[]> {
+      return runValidation(await this.references(), deps.loadSeries);
+    },
+
+    /** Evaluates all references and stores one validation_runs row each. */
     async run(): Promise<ValidationResult[]> {
-      const results = await runValidation(await this.references(), deps.loadSeries);
+      const results = await this.evaluate();
       for (const r of results) {
         await db.insert(validationRuns).values({ referenceCaseId: r.reference.id, engineValue: r.outcome.engineValue, deviation: r.outcome.deviation, ok: r.outcome.ok, modelVersion: MODEL_VERSION });
       }

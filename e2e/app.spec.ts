@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+import { IRR_STUB_PORT } from "../playwright.config";
+import { startStub } from "./irrStub";
+
+const visible = { visible: true } as const;
+
+test.describe("portfolio", () => {
+  test("shows 40 buildings with KPI tiles", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Portfolio" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Average JAZ" })).toBeVisible();
+    await expect(page.getByText("40 of 40 buildings")).toBeVisible();
+    await expect(page.getByRole("rowheader").filter(visible)).toHaveCount(40);
+  });
+
+  test("filters by city and construction period", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("City").selectOption("Hamburg");
+    await expect(page.getByText("5 of 40 buildings")).toBeVisible();
+    await page.getByLabel("Construction period").selectOption("before_1978");
+    await expect(page.getByText("1 of 40 buildings")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Office Hamburg 3" })).toBeVisible();
+  });
+
+  test("compares two selected buildings", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("checkbox", { name: "Select Office Berlin 1 for comparison" }).check();
+    await page.getByRole("checkbox", { name: "Select Office Köln 2 for comparison" }).check();
+    await page.getByRole("link", { name: "Compare (2)" }).click();
+    await expect(page).toHaveURL(/\/compare\?ids=/);
+    await expect(page.getByRole("columnheader", { name: /Office Berlin 1/ })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "JAZ" })).toBeVisible();
+  });
+});
+
+test.describe("building page", () => {
+  test("renders the charts", async ({ page }) => {
+    await page.goto("/buildings/4");
+    await expect(page.getByRole("heading", { name: "Office Frankfurt 4" })).toBeVisible();
+    for (const caption of ["Load duration curve", "Heating curve and COP", "Carpet plot", "Typical winter week", "Monthly heat supply"]) {
+      await expect(page.locator("figure").filter({ hasText: caption }).locator("svg, canvas").first()).toBeVisible();
+    }
+  });
+
+  test("re-simulates when an assumption changes", async ({ page }) => {
+    await page.goto("/buildings/4");
+    const heatPump = page.getByRole("group", { name: "Heat pump (thermal, A7)" });
+    const before = await heatPump.textContent();
+    await page.getByLabel("Bivalence point θ_biv").fill("0");
+    await expect(heatPump).not.toHaveText(before ?? "");
+    await expect(heatPump).toContainText("Bivalence point 0.0 °C");
+  });
+
+  test("sends the building to the IRR Checker and shows the link", async ({ page }) => {
+    const stub = await startStub(IRR_STUB_PORT);
+    try {
+      await page.goto("/buildings/4");
+      await page.getByRole("button", { name: "Send to IRR Checker" }).click();
+      await expect(page.getByRole("link", { name: "Open in IRR Checker" })).toHaveAttribute("href", `http://127.0.0.1:${IRR_STUB_PORT}/scenarios/e2e00000-0000-0000-0000-000000000001`);
+    } finally {
+      await stub.close();
+    }
+  });
+
+  test("shows a clear error when the IRR Checker is down", async ({ page }) => {
+    await page.goto("/buildings/4");
+    await page.getByRole("button", { name: "Send to IRR Checker" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "IRR Checker" })).toContainText("not reachable");
+  });
+});
+
+test.describe("validation", () => {
+  test("lists the three references with source links and status", async ({ page }) => {
+    await page.goto("/validation");
+    await expect(page.getByRole("rowheader", { name: /RB1/ })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: /RB2/ })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: /RB3/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Source:/ })).toHaveCount(3);
+    await page.getByRole("button", { name: "Run and store validation" }).click();
+    await expect(page.getByText("Never stored")).toHaveCount(0);
+  });
+});
+
+test("methodology lists every formula", async ({ page }) => {
+  await page.goto("/methodology");
+  await expect(page.getByRole("rowheader", { name: "Jahresarbeitszahl (JAZ)" })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: "Design heat load Φ_HL" })).toBeVisible();
+});

@@ -1,0 +1,27 @@
+# Real PostgreSQL 16 for the "stored in PostgreSQL" claim. The app itself runs with `pnpm dev`
+# on the host and uses embedded PGlite when DATABASE_URL is unset.
+#
+#   docker compose up -d postgres
+#   DATABASE_URL=postgres://heatload:heatload@localhost:5441/heatload pnpm db:seed
+#
+# Port 5441: 5432 and 5440 are used by other local projects.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: heatload
+      POSTGRES_PASSWORD: heatload
+      POSTGRES_DB: heatload
+    ports:
+      - "5441:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heatload -d heatload"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
