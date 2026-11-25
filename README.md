@@ -80,14 +80,28 @@ e2e/                 Playwright
   - 404 for unknown or malformed ids;
   - 502 when Project 1 is unreachable.
 
+## What you can do with it
+
+- **Portfolio (`/`).** KPI tiles, 40 buildings with filter, sort and compare, wave counts, a notes column with plausibility findings, and **Export CSV**.
+- **Portfolio settings.** Set the bivalence point, battery size and wave thresholds once for all buildings; the portfolio is re-simulated on save.
+- **Building (`/buildings/[id]`).** Every assumption is editable and re-simulates in the browser. The page shows:
+  - plausibility findings (for example "design supply temperature above the heat pump limit");
+  - the sizing trade-off: heat pump size and coverage over the bivalence point, with a one-click suggestion for the smallest unit that still covers 90 %;
+  - load duration curve, heating curve and COP, carpet plot, winter and summer weeks, monthly balance;
+  - **Send to IRR Checker**.
+- **Validation (`/validation`)** and **Methodology (`/methodology`)**.
+
 ## REST API
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/buildings` | Portfolio with annual KPIs |
+| GET | `/api/buildings` | Portfolio with annual KPIs and plausibility findings |
+| GET | `/api/buildings/export` | Portfolio KPIs as a CSV download (one row per building) |
 | GET | `/api/buildings/:id` | Building facts and effective assumptions |
 | GET | `/api/buildings/:id/simulation` | Annual and monthly results; `?hourly=1` adds the 8,760-hour series |
 | PUT | `/api/buildings/:id/assumptions` | Body `{ "assumptions": { … } }`. Saves validated overrides; needs `Authorization: Bearer $API_TOKEN` when `API_TOKEN` is set |
+| GET | `/api/assumptions` | Portfolio-wide overrides and the effective defaults |
+| PUT | `/api/assumptions` | Body `{ "assumptions": { … } }`. Replaces the portfolio-wide overrides (sizing rule, battery, wave thresholds); a building's own override still wins. Bearer token when `API_TOKEN` is set |
 | GET | `/api/validation` | Reference results evaluated with the current engine, plus the last stored run |
 | POST | `/api/buildings/:id/send-to-irr-checker` | Creates a Project 1 scenario and returns its URL (201). Bearer token when `API_TOKEN` is set |
 | GET | `/api/health` | Database health |
@@ -114,7 +128,7 @@ e2e/                 Playwright
 | `buildingElectricityKwh` | Building electricity without the heat pump |
 | `boilerEfficiency` | Existing boiler efficiency |
 
-Project 1 does not serve `GET /api/defaults` yet. The client calls it on every send. While it answers 404, the client uses a snapshot of Project 1's defaults (`src/server/irrDefaultsSnapshot.ts`, commit 301a406) and says so in the UI.
+The client calls Project 1's `GET /api/defaults` on every send. If a Project 1 version without that endpoint answers 404, the client uses a snapshot of its defaults (`src/server/irrDefaultsSnapshot.ts`, commit 301a406) and says so in the UI. Checked against the real Project 1 on 25 Nov 2026: scenario created from the endpoint's defaults and evaluated there.
 
 ## Calculation model
 
@@ -244,7 +258,7 @@ Time step Δt = 1 h, so kW in one hour equals kWh. The full list with sources is
 | Hourly in-plane irradiance (beam, diffuse, reflected), air temperature, wind; 2019; 8 cities; east and west at 10° plus horizontal | PVGIS 5.3 `seriescalc`, PVGIS-SARAH3 radiation, ERA5 meteorology, EU JRC: https://re.jrc.ec.europa.eu/api/v5_3/ | © European Union, free reuse with attribution (JRC/PVGIS terms) |
 | BDEW standard load profile G1 (electricity) and GKO heat profile | `oemof.demand` 0.2.3 (formerly demandlib): https://github.com/oemof/oemof-demand | MIT (package); BDEW profiles are public |
 | Design outdoor temperatures (Norm-Außentemperatur) | DIN EN 12831 Bbl. 1 (2004/2008), as reproduced in Jagnow/Wolff 2020, *Heizlastberechnung*, Tafel 0-13: https://www.delta-q.de/wp-content/uploads/Heizlastberechnung_2019.pdf. Cross-checked with two more sources (`docs/research_notes.md`) | Values cited; the standard is not redistributed |
-| U-values by construction period | Indicative table from the build brief (IWU/TABULA magnitudes) | See *Limitations* |
+| U-values by construction period | *Bekanntmachung der Regeln zur Datenaufnahme und Datenverwendung im Nichtwohngebäudebestand* (BMWi/BMI, 8 Oct 2020, BAnz AT 04.12.2020 B2), Tab. 2 and 3: https://www.bundesanzeiger.de/pub/publication/dKSgHHFEsKCYusfZibw/content/dKSgHHFEsKCYusfZibw/BAnz%20AT%2004.12.2020%20B2.pdf. From 2016: reference building of EnEV 2014 Anlage 2 Tab. 1, identical in GEG 2020 Anlage 2. Rows chosen and alternatives: `docs/research_uvalues.md` | Official publications, cited values |
 | Heat pump datasheet (calibration of η_C) | Viessmann Vitocal 250-A datasheet 6195458 DE, 7/2023, p. 6: https://www.loebbeshop.de/media/69018/file/static/pdf/viessmann/datenblatt-vitocal-250-a.pdf | Manufacturer document, cited |
 | Emission factors | UBA; gas 0.201 t/MWh and grid 0.38 t/MWh, identical to Project 1 | Cited values |
 | RB1 heat load example | Ingenieurbüro Rolf Krause, *Heizlast berechnen nach DIN EN 12831*: https://www.das-ingenieurbuero.com/rechner/heizlast/ | Cited |
@@ -271,8 +285,8 @@ Cached responses are reused, so re-running is offline and produces identical fil
 
 ## Limitations
 
-- **One weather year (2019), and a mild one.** The lowest 2-day mean is around −4 °C against DIN design temperatures of −10 to −16 °C. So the heat pump covers 98.7–100 % of the heat in the default case, above re-green's ~90 % target, which assumes colder years.
-- **U-values are the brief's indicative table.** They have not been replaced with cited per-band values. With these values and 60–75 % heat recovery, buildings from 2002 on reach 14–47 W/m² and 17–62 kWh/m²a, mostly below the brief's rough plausibility band (30–110 W/m², 50–200 kWh/m²a).
+- **One weather year (2019), and a mild one.** The lowest 2-day mean is around −4 °C against DIN design temperatures of −10 to −16 °C. So with the default bivalence point of −5 °C the heat pump covers 98.7–100 % of the heat, above re-green's ~90 % target. The sizing trade-off chart shows the smaller unit that reaches 90 %.
+- **U-values are typical values per construction period** for unretrofitted components (official Bekanntmachung 2020), with metal-framed double glazing assumed for windows. Real buildings differ. With 60–75 % heat recovery, buildings from 2002 on reach 17–50 W/m² and 19–66 kWh/m²a, partly below the brief's rough plausibility band (30–110 W/m², 50–200 kWh/m²a).
 - **No dynamic thermal simulation.** Internal and solar gains are represented only by the heating limit.
 - **BDEW profiles are shifted to UTC with CET (UTC+1).** Daylight saving time is ignored.
 - **The CO₂ "before" includes tenant electricity** (brief formula). So CO₂ reductions are 11–35 %, no building reaches Welle 1's 50 %, and all 40 are Welle 2 with default thresholds. The thresholds are adjustable assumptions.

@@ -1,6 +1,6 @@
 # Final report: Heatload Yield Modeller
 
-Status 24 November 2026. Model version 1.0.0. Commits on `main`, nothing pushed.
+Status 25 November 2026. Model version 1.1.0. Commits on `main`, nothing pushed.
 
 > **All CV targets are met.** All 3 references are within 6 %: RB1 0.00 %, RB2 +1.16 %, RB3 +3.07 %.
 > **Disclosure:** RB2's space-heating flow temperature (38.7 °C) is partly digitised from a published plot. It was approved by the project owner on 24 Nov 2026. See [RB2: resolution](#rb2-resolution).
@@ -14,23 +14,23 @@ Status 24 November 2026. Model version 1.0.0. Commits on `main`, nothing pushed.
 | Heizlast, JAZ, PV self-consumption hourly | all 40 | **all 40**, 8,760 h each | `/api/buildings/:id/simulation?hourly=1` |
 | Published reference buildings | 3 | **3**: RB1 DIN EN 12831 worked example (Krause); RB2 Fraunhofer ISE WPsmart ID 350; RB3 Ertragsstudie 2020 PLZ 60 | `/validation` |
 | Max deviation per reference | ≤ 6 % | RB1 **0.00 %** ✓, RB2 **+1.16 %** ✓, RB3 **+3.07 %** ✓; max 3.07 % | `pnpm validate`, `src/domain/validation.reference.test.ts` |
-| Automated formula tests | ≥ 95 | **166** unit tests in `src/domain` (134 named `formula: <key>`, covering all 35 registry formulas); 191 unit tests in total | Vitest output, below |
+| Automated formula tests | ≥ 95 | **180** unit tests in `src/domain` (134 named `formula: <key>`, covering all 35 registry formulas); 211 unit tests in total | Vitest output, below |
 
 ### Test output
 
 ```
 pnpm check      tsc ✓, eslint ✓
-                Test Files  17 passed (17)
-                Tests       220 passed (220)
-pnpm test:e2e   9 passed (16.4s)
-pytest          18 passed in 0.77s
+                Test Files  21 passed (21)
+                Tests       245 passed (245)
+pnpm test:e2e   12 passed (21.9s)
+pytest          18 passed in 0.69s
 pnpm validate   PASS rb1-heat-load  reference 6.48 kW         engine 6.480     deviation  0.00 %
                 PASS rb2-jaz        reference 3.8             engine 3.844     deviation +1.16 %  carnotEfficiency=0.4296
                 PASS rb3-pv-yield   reference 1082.1 kWh/kWp  engine 1115.307  deviation +3.07 %
-coverage        src/domain 100 % lines, 99.5 % statements, 95.7 % branches (threshold 90 % lines)
+coverage        src/domain 100 % lines, 99.5 % statements, 96.3 % branches (threshold 90 % lines)
 ```
 
-The 220 Vitest tests break down as 191 unit tests and 29 integration tests.
+The 245 Vitest tests break down as 211 unit tests and 34 integration tests.
 
 ### PostgreSQL proof
 
@@ -84,24 +84,39 @@ I then ran the app against that database with `pnpm start --port 3201` and `DATA
 1. **The PV model is extended beyond brief §7.4** with Martin–Ruiz incidence-angle losses, Faiman module temperature and the Huld efficiency model. These replace the NOCT/γ formulas. The brief allows this ("incidence-angle losses, module temperature model"), and it applies to all buildings. With the brief's NOCT model the engine was +9.1 % on RB3 (+6.3 % vs PVGIS). The weather schema therefore gained beam and diffuse columns per orientation (`east_beam_w_m2`, …).
 2. **Design temperatures** are the DIN EN 12831 Beiblatt 1 (2004/2008) city values. Three public reproductions agree. I did not use the weather year's 2-day minimum (about −4 °C in mild 2019), because it would under-size every building. The DIN/TS 12831-1:2020 values could not be verified per city.
 3. **24 PVGIS calls instead of 16.** A horizontal plane was added per city to fill `ghi_w_m2`, which the schema requires and which PVGIS's in-plane output does not provide. Raw responses are gzipped (2.6 MB instead of 22 MB). PVGIS's actual column names are `Gb(i)`, `Gd(i)`, `Gr(i)`, `H_sun`, `T2m`, `WS10m` and `Int`; there is no `G(i)` or `P`, so POA = Gb + Gd + Gr.
-4. **Plausibility bounds** (brief §6.3):
-   - Buildings before 1995 meet 30–110 W/m² and 50–200 kWh/m²a, and the tests enforce it.
-   - From 1995 on, the brief's own U-values plus 60–75 % heat recovery give 14–47 W/m² and 17–62 kWh/m²a, and one 1995–2001 building is at 49.4 kWh/m²a.
-   - The tests enforce the physical floor (≥ 10 W/m², ≥ 12 kWh/m²a) and that demand falls monotonically by construction period. They do not enforce the brief's band for these buildings.
+4. **Plausibility bounds** (brief §6.3), with the cited U-values:
+   - Buildings before 2002 meet 30–110 W/m² and 50–200 kWh/m²a (actual 40–103 W/m², 51–148 kWh/m²a), and the tests enforce it.
+   - From 2002 on, cited U-values plus 60–75 % heat recovery give 17–50 W/m² and 19–66 kWh/m²a, partly below the brief's rough band.
+   - For those, the tests enforce the physical floor (≥ 10 W/m², ≥ 12 kWh/m²a) and that demand falls monotonically by construction period.
 5. **Waves.** With the brief's CO₂ formulas, the "before" figure includes tenant electricity. That caps reductions at 11–35 %, so all 40 buildings are Welle 2 under the default thresholds (Welle 1 needs ≥ 50 %). The thresholds are adjustable assumptions.
-6. **Project 1 `/api/defaults` does not exist.** The client calls it at runtime. On 404 it falls back to a snapshot of Project 1's defaults (commit 301a406), and the UI and API report `defaultsSource: "snapshot"`.
+6. **Project 1 `/api/defaults`.** The brief said it did not exist yet; it has since been added to Project 1. The client calls it at runtime. Only if it answers 404 does it fall back to a snapshot of Project 1's defaults (commit 301a406), reported as `defaultsSource: "snapshot"`.
 7. **E2E.** The validation E2E test checks that the page shows the three references with links and stores a run, and that all three are within tolerance.
 8. **RB2 uses one input digitised from a published plot** (see below). The brief forbids approximating source values. The project owner explicitly approved this exception, and it is disclosed here, in `data/references/rb2-jaz.json` and on `/validation`.
 
 ## Known limitations
 
 - **One mild weather year (2019).** Default heat-pump coverage is 98.7–100 % rather than the ~90 % re-green targets.
-- **U-value table** is the brief's indicative one, not replaced with cited per-band values (no free per-band source was verified).
+- **U-values are typical values, not measured ones.** They come from the official *Bekanntmachung … Nichtwohngebäudebestand* (BAnz AT 04.12.2020 B2) per construction period, and from the EnEV 2014 / GEG reference building for "from 2016". Three choices were mine and are documented in `docs/research_uvalues.md`: metal-framed double glazing for windows, the "massive roof" row for flat roofs (the source has no flat-roof row), and one source class per band (for example "1984 bis 1994" for 1979–1994). A new edition of the Bekanntmachung applies from 1 Jan 2027 with the same values in restructured rows.
 - **JAZ is compressor-only.** Auxiliaries, controls and cycling losses are not modelled.
 - **BDEW profiles** are shifted to UTC with CET; daylight saving time is ignored.
 - **The 40 buildings are synthetic.**
 - **RB1 and RB3 are weaker than "a real documented building"**, as described above. **RB2 relies on one digitised input** (flow temperature).
-- **No manual check against the real Project 1.** It was not running on port 3000, and I did not start it, because the brief says not to modify its folder. The contract is covered by stub-server tests: success, 400 issues, bearer token, connection refused, and missing `/api/defaults`.
+- **Manual check against the real Project 1: done on 25 Nov 2026.** "Send to IRR Checker" for Office Frankfurt 4 against Project 1 on port 3000 returned `defaultsSource: "endpoint"` and created scenario `8bead37a-8764-404f-a9ff-c896dc7548a0`, which Project 1 evaluates (page 200, result API returns metrics). That test scenario is still in Project 1's database. The contract is also covered by stub-server tests: success, 400 issues, bearer token, connection refused, and missing `/api/defaults`.
+
+## Added after the first delivery (25 Nov 2026)
+
+Reviewed against the job description and the CV; these go beyond the brief:
+
+| Addition | Why | Where |
+|---|---|---|
+| **Cited U-values** replace the brief's indicative table | The brief asked for it; the first delivery listed it as open | `pipeline/generate_buildings.py`, `docs/research_uvalues.md` |
+| **Plausibility checks** per building | "Prüfen statt glauben": flags results an engineer should look at twice. 16 of 40 buildings have a finding to check (mostly design supply temperature above the heat pump's 65 °C limit) | `src/domain/plausibility.ts`, building page, portfolio "Notes" column, API |
+| **Sizing trade-off** chart with one-click suggestion | Sales and engineering question: how small can the heat pump be for 90 % coverage? For Office Frankfurt 4 a 3 °C bivalence point (382 kW at the time of the check) still covers 90 %, against 818 kW at −5 °C | `src/domain/sweep.ts`, building page |
+| **CSV export** of the portfolio | "Exporte" for the teams | `GET /api/buildings/export`, button on `/` |
+| **Portfolio settings** | Sizing rule, battery size and wave thresholds for all buildings at once | `GET/PUT /api/assumptions`, panel on `/` |
+| **Real Project 1 check** | Was open in the first delivery | See *Known limitations* |
+
+The model version is 1.1.0 because the building data changed. The three reference results are unchanged, since none of them uses the sample buildings.
 
 ## RB2: resolution
 
@@ -130,9 +145,9 @@ I then ran the app against that database with `pnpm start --port 3201` and `DATA
 
 **Sensitivity** (computed with the evaluator): each kelvin of flow temperature changes the RB2 JAZ by about 2.2 %. RB2 stays within ±6 % for any flow−return spread between 1.76 K and 12.66 K. The digitised 5.80 K sits well inside that band, so the pass does not hinge on digitising precision.
 
-## Changes needed in Project 1 (not made, by instruction)
+## Changes needed in Project 1
 
-- Add `GET /api/defaults → { input: ScenarioInput }`, built from `defaultScenarioInput()` in `src/domain/inputs.ts`. This project already calls it and falls back to its snapshot until it exists.
+- None open. `GET /api/defaults` now exists in Project 1 and this project uses it.
 
 ## How to run
 

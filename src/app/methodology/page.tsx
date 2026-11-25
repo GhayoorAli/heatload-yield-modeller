@@ -1,14 +1,27 @@
 import { Card, PageHeader } from "@/components/ui";
 import { ASSUMPTION_GROUPS, ASSUMPTION_KEYS, ASSUMPTIONS } from "@/domain/assumptions";
 import { FORMULA_KEYS, FORMULA_SECTIONS, FORMULAS } from "@/domain/formulas";
+import { PLAUSIBILITY_LIMITS } from "@/domain/plausibility";
 
 const DATA_SOURCES = [
   { name: "Hourly weather and in-plane irradiance (2019)", source: "PVGIS 5.3 seriescalc, PVGIS-SARAH3 radiation, ERA5 temperature and wind, EU Joint Research Centre", url: "https://re.jrc.ec.europa.eu/pvg_tools/en/", licence: "Free use with attribution (© European Union)" },
   { name: "Electricity load shape G1, heat shape GKO", source: "BDEW standard load profiles via oemof.demand 0.2", url: "https://github.com/oemof/oemof-demand", licence: "oemof.demand: MIT" },
   { name: "Design outdoor temperatures", source: "DIN EN 12831 Beiblatt 1 (2004/2008) values as reproduced by Jagnow/Wolff 2020, Tafel 0-13", url: "https://www.delta-q.de/wp-content/uploads/Heizlastberechnung_2019.pdf", licence: "Cited values; the standard itself is not redistributed" },
-  { name: "U-values by construction period", source: "Indicative table from the build brief (IWU/TABULA magnitudes); not yet replaced by cited per-band values", url: "https://episcope.eu/building-typology/country/de/", licence: "—" },
+  { name: "U-values by construction period", source: "Bekanntmachung der Regeln zur Datenaufnahme und Datenverwendung im Nichtwohngebäudebestand (BMWi/BMI, 8 Oct 2020, BAnz AT 04.12.2020 B2), Tab. 2 and 3; from 2016: EnEV 2014 / GEG reference building, Anlage 2", url: "https://www.bundesanzeiger.de/pub/publication/dKSgHHFEsKCYusfZibw/content/dKSgHHFEsKCYusfZibw/BAnz%20AT%2004.12.2020%20B2.pdf", licence: "Official publication, cited values" },
   { name: "Heat pump datasheet for η_C", source: "Viessmann Vitocal 250-A datasheet 6195458 (7/2023), EN 14511 points", url: "https://www.loebbeshop.de/media/69018/file/static/pdf/viessmann/datenblatt-vitocal-250-a.pdf", licence: "Manufacturer document, cited" },
   { name: "Emission factors", source: "UBA; same defaults as Project 1 (gas 0.201, grid 0.38 t/MWh)", url: "https://www.umweltbundesamt.de/", licence: "Cited values" },
+];
+
+const L = PLAUSIBILITY_LIMITS;
+const PLAUSIBILITY_ROWS = [
+  { check: "Supply temperature", limit: "Heating curve or design supply temperature above the heat pump's maximum", why: "The heat pump stops above its limit and the boiler takes over" },
+  { check: "JAZ", limit: `${L.jaz.min} … ${L.jaz.max}`, why: "Range measured for air-water heat pumps in existing buildings (Fraunhofer ISE, WPsmart im Bestand)" },
+  { check: "Coverage", limit: `below ${L.minCoverage * 100} % (check), above ${L.maxEconomicCoverage * 100} % (note)`, why: "Bivalent systems aim for about 90 %; near 100 % the unit is sized for the peak" },
+  { check: "Specific design heat load", limit: `${L.specificHeatLoadWm2.min} … ${L.specificHeatLoadWm2.max} W/m²`, why: "Usual band for office buildings" },
+  { check: "Specific heat demand", limit: `${L.specificHeatDemandKwhM2.min} … ${L.specificHeatDemandKwhM2.max} kWh/m²a`, why: "Usual band for office buildings" },
+  { check: "PV specific yield", limit: `${L.pvSpecificYield.min} … ${L.pvSpecificYield.max} kWh/kWp`, why: "East-west flat-roof systems in Germany" },
+  { check: "Battery use", limit: `at least ${L.minBatteryCycles} full cycles a year`, why: "Below that, almost all PV is used directly and the battery adds little" },
+  { check: "CO₂", limit: "Emissions must not rise", why: "A retrofit that raises emissions points to wrong factors or a very low JAZ" },
 ];
 
 export default function MethodologyPage() {
@@ -72,6 +85,28 @@ export default function MethodologyPage() {
                   </tr>
                 );
               })}
+            </tbody>
+          </table>
+        </Card>
+
+        <Card title="Plausibility checks">
+          <p className="mb-3 text-sm text-ink-2">Each simulated building is checked against these limits. Findings appear on the building page and in the portfolio table; none of them changes a result.</p>
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-ink-2">
+              <tr className="border-b border-line">
+                <th scope="col" className="py-2 pr-4 font-medium">Check</th>
+                <th scope="col" className="py-2 pr-4 font-medium">Limit</th>
+                <th scope="col" className="py-2 font-medium">Why</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PLAUSIBILITY_ROWS.map((row) => (
+                <tr key={row.check} className="border-b border-line last:border-0 align-top">
+                  <th scope="row" className="py-2 pr-4 text-left font-medium">{row.check}</th>
+                  <td className="tabular py-2 pr-4">{row.limit}</td>
+                  <td className="py-2 text-ink-2">{row.why}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </Card>

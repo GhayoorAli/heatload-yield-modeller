@@ -2,8 +2,8 @@
 and writes data/processed/buildings.csv. Same seed → byte-identical output.
 
 Every city gets one building per construction band, so each band appears 8 times.
-Rules follow the build brief, section 6.3. U-values per band are the brief's indicative
-table (W/m²K); see README "Data sources" for their status.
+Rules follow the build brief, section 6.3. U-values per band are cited official typical
+values (see U_VALUES below).
 """
 
 from __future__ import annotations
@@ -21,12 +21,22 @@ SEED = 20261124
 
 BANDS = ("before_1978", "1979_1994", "1995_2001", "2002_2015", "from_2016")
 
+# Typical U-values [W/m²K] of unretrofitted components by construction period, from
+# "Bekanntmachung der Regeln zur Datenaufnahme und Datenverwendung im Nichtwohngebäudebestand"
+# (BMWi/BMI, 8 Oct 2020, BAnz AT 04.12.2020 B2), Tab. 2 (pp. 4–6) and Tab. 3 (p. 6):
+#   wall   = "Außenwand massive Konstruktion, sonstige Wandaufbauten über 20 cm"
+#   roof   = "Dach – massive Konstruktion" (the source has no separate flat-roof row)
+#   window = "Aluminium- oder Stahlfenster, Isolierverglasung", U_W
+#   floor  = "Boden gegen Erdreich, Stahlbeton massiv"
+# Source classes used: "1969 bis 1978", "1984 bis 1994", "1995 bis 2001", "ab 2002".
+# "from 2016" is the reference building of EnEV 2014 Anlage 2 Tab. 1 (rows 1.1, 1.4, 1.8, 1.3),
+# identical in GEG 2020 Anlage 2. Details and alternatives: docs/research_uvalues.md.
 U_VALUES: dict[str, dict[str, float]] = {
-    "before_1978": {"wall": 1.2, "roof": 0.8, "window": 2.8, "floor": 1.0},
-    "1979_1994": {"wall": 0.8, "roof": 0.5, "window": 2.7, "floor": 0.8},
-    "1995_2001": {"wall": 0.5, "roof": 0.3, "window": 1.6, "floor": 0.5},
-    "2002_2015": {"wall": 0.35, "roof": 0.25, "window": 1.3, "floor": 0.35},
-    "from_2016": {"wall": 0.24, "roof": 0.18, "window": 1.0, "floor": 0.3},
+    "before_1978": {"wall": 1.0, "roof": 1.3, "window": 4.3, "floor": 1.2},
+    "1979_1994": {"wall": 0.60, "roof": 0.40, "window": 3.2, "floor": 0.60},
+    "1995_2001": {"wall": 0.50, "roof": 0.30, "window": 1.9, "floor": 0.60},
+    "2002_2015": {"wall": 0.40, "roof": 0.20, "window": 1.5, "floor": 0.50},
+    "from_2016": {"wall": 0.28, "roof": 0.20, "window": 1.3, "floor": 0.35},
 }
 
 # Radiator design supply temperature: older buildings run hotter (brief: 55–70 °C).
