@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assumptionOverridesSchema, resolveAssumptions, type AssumptionOverrides, type Assumptions } from "@/domain/assumptions";
 import type { BuildingSpec } from "@/domain/building";
+import { checkPlausibility, type PlausibilityWarning } from "@/domain/plausibility";
 import { simulate, type Climate, type Profiles, type SimulationResult } from "@/domain/simulate";
 import { NotFoundError, ValidationError } from "./errors";
 import type { City, PortfolioRepository } from "./portfolioRepository";
@@ -27,6 +28,7 @@ export interface PortfolioRow {
   building: BuildingSpec;
   city: City;
   annual: SimulationResult["annual"];
+  warnings: PlausibilityWarning[];
 }
 
 export interface BuildingDetail {
@@ -81,7 +83,8 @@ export function createPortfolioService(repository: PortfolioRepository) {
         const climate = climates.get(building.cityId);
         if (!city || !climate) throw new NotFoundError(`Weather for city ${building.cityId}`);
         const assumptions = resolveAssumptions({ ...portfolio, ...parseOverrides(stored.byBuilding.get(building.id) ?? {}) });
-        return { building, city, annual: simulate(building, climate, profiles, assumptions).annual };
+        const annual = simulate(building, climate, profiles, assumptions).annual;
+        return { building, city, annual, warnings: checkPlausibility(building, annual, assumptions) };
       });
     },
 
@@ -105,6 +108,22 @@ export function createPortfolioService(repository: PortfolioRepository) {
       const stored = await repository.getAssumptions(id);
       const updatedAt = await repository.saveBuildingAssumptions(id, parsed.data as Record<string, number>);
       return { overrides: parsed.data, assumptions: resolveAssumptions({ ...parseOverrides(stored.portfolio), ...parsed.data }), updatedAt };
+    },
+
+    /** Portfolio-wide overrides and the effective defaults every building starts from. */
+    async portfolioAssumptions(): Promise<{ overrides: AssumptionOverrides; assumptions: Assumptions }> {
+      const overrides = parseOverrides((await repository.listBuildingAssumptions()).portfolio);
+      return { overrides, assumptions: resolveAssumptions(overrides) };
+    },
+
+    /** Replaces the portfolio-wide overrides; building overrides still win. */
+    async savePortfolioAssumptions(body: unknown): Promise<{ overrides: AssumptionOverrides; assumptions: Assumptions; updatedAt: string }> {
+      const envelope = z.object({ assumptions: z.unknown() }).safeParse(body);
+      if (!envelope.success) throw ValidationError.fromZod(envelope.error);
+      const parsed = assumptionOverridesSchema.safeParse(envelope.data.assumptions);
+      if (!parsed.success) throw ValidationError.fromZod(parsed.error).withPrefix("assumptions");
+      const updatedAt = await repository.savePortfolioAssumptions(parsed.data as Record<string, number>);
+      return { overrides: parsed.data, assumptions: resolveAssumptions(parsed.data), updatedAt };
     },
 
     async counts() {

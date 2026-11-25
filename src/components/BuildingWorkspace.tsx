@@ -2,16 +2,23 @@
 
 import { useDeferredValue, useMemo, useState, useTransition } from "react";
 import { saveAssumptionsAction, sendToIrrCheckerAction } from "@/app/actions";
-import { ASSUMPTION_GROUPS, ASSUMPTION_KEYS, ASSUMPTIONS, assumptionSpec, type AssumptionKey, type Assumptions } from "@/domain/assumptions";
+import { ASSUMPTION_GROUPS, ASSUMPTION_KEYS, ASSUMPTIONS, type AssumptionKey, type Assumptions } from "@/domain/assumptions";
 import type { BuildingSpec } from "@/domain/building";
 import { spaceHeatKw } from "@/domain/heatLoad";
+import { checkPlausibility } from "@/domain/plausibility";
 import { simulate, type Climate, type Profiles } from "@/domain/simulate";
+import { bivalencePointForCoverage, sweepBivalencePoint } from "@/domain/sweep";
+import { displayUnit, parseField, toDisplay } from "@/lib/assumptionDisplay";
 import { WAVE_LABELS } from "@/domain/waves";
 import { heatingCurveSeries, hoursAbove, loadDurationCurve, monthlyRows, SUMMER_WEEK_START_DAY, weekSlice, WINTER_WEEK_START_DAY } from "@/lib/chartData";
 import { formatDateTime, formatEnergy, formatNumber, formatPercent, formatUnit } from "@/lib/format";
-import { CarpetPlot, HeatingCurveChart, LoadDurationChart, MonthlyBalanceChart, WeekChart } from "./charts/BuildingCharts";
+import { BivalenceSweepChart, CarpetPlot, HeatingCurveChart, LoadDurationChart, MonthlyBalanceChart, WeekChart } from "./charts/BuildingCharts";
 import { WaveBadge } from "./WaveBadge";
-import { Button, Card, Stat } from "./ui";
+import { Button, Card, Stat, StatusBadge } from "./ui";
+
+/** Bivalence points shown in the sizing trade-off chart, and re-green's coverage target. */
+const SWEEP_RANGE = { fromC: -12, toC: 8, stepK: 1 } as const;
+const TARGET_COVERAGE = 0.9;
 
 interface Props {
   building: BuildingSpec;
@@ -24,10 +31,6 @@ interface Props {
   savedAt: string | null;
 }
 
-/** Ratios are edited in percent; everything else in its own unit. */
-const toDisplay = (key: AssumptionKey, value: number) => (ASSUMPTIONS[key].unit === "ratio" ? Number((value * 100).toPrecision(10)) : value);
-const fromDisplay = (key: AssumptionKey, value: number) => (ASSUMPTIONS[key].unit === "ratio" ? Number((value / 100).toPrecision(10)) : value);
-const displayUnit = (key: AssumptionKey) => (ASSUMPTIONS[key].unit === "ratio" ? "%" : ASSUMPTIONS[key].unit === "factor" ? "" : ASSUMPTIONS[key].unit);
 
 function toDraft(a: Assumptions): Record<AssumptionKey, string> {
   return Object.fromEntries(ASSUMPTION_KEYS.map((k) => [k, String(toDisplay(k, a[k]))])) as Record<AssumptionKey, string>;
@@ -37,12 +40,9 @@ function parseDraft(draft: Record<AssumptionKey, string>, fallback: Assumptions)
   const values = { ...fallback };
   const errors: Partial<Record<AssumptionKey, string>> = {};
   for (const key of ASSUMPTION_KEYS) {
-    const spec = assumptionSpec(key);
-    const n = Number(draft[key]);
-    const value = fromDisplay(key, n);
-    if (draft[key].trim() === "" || !Number.isFinite(n)) errors[key] = "Enter a number";
-    else if (value < spec.min || value > spec.max) errors[key] = `Allowed ${toDisplay(key, spec.min)} to ${toDisplay(key, spec.max)}`;
-    else values[key] = value;
+    const parsed = parseField(key, draft[key]);
+    if ("error" in parsed) errors[key] = parsed.error;
+    else values[key] = parsed.value;
   }
   return { values, errors };
 }
@@ -60,6 +60,9 @@ export function BuildingWorkspace({ building, cityName, climate, profiles, basel
   const result = useMemo(() => simulate(building, climate, profiles, assumptions, { hourly: true }), [building, climate, profiles, assumptions]);
   const a = result.annual;
   const hourly = result.hourly;
+  const warnings = useMemo(() => checkPlausibility(building, a, assumptions), [building, a, assumptions]);
+  const sweep = useMemo(() => sweepBivalencePoint(building, climate, profiles, assumptions, SWEEP_RANGE), [building, climate, profiles, assumptions]);
+  const targetPoint = useMemo(() => bivalencePointForCoverage(sweep, TARGET_COVERAGE), [sweep]);
   const dirty = ASSUMPTION_KEYS.some((k) => values[k] !== saved[k]);
   const hasErrors = Object.keys(errors).length > 0;
 
@@ -122,6 +125,40 @@ export function BuildingWorkspace({ building, cityName, climate, profiles, basel
           <p className="text-sm text-ink-2">
             {WAVE_LABELS[a.wave]}: coverage {formatPercent(a.coverage)}, JAZ {formatNumber(a.jaz, 2)}, CO₂ reduction {formatPercent(a.co2Reduction)}.
             {a.hoursAboveMaxSupplyTemp > 0 && ` The heating curve exceeds the heat pump's ${assumptions.maxSupplyTempC} °C limit in ${formatNumber(a.hoursAboveMaxSupplyTemp)} heating hours.`}
+          </p>
+        </Card>
+
+        <Card title="Plausibility check" actions={<StatusBadge status={warnings.some((w) => w.severity === "warning") ? "warning" : warnings.length ? "neutral" : "good"}>{warnings.length === 0 ? "No findings" : `${warnings.length} ${warnings.length === 1 ? "finding" : "findings"}`}</StatusBadge>}>
+          {warnings.length === 0 ? (
+            <p className="text-sm text-ink-2">All results are inside the usual ranges for an office retrofit.</p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {warnings.map((w) => (
+                <li key={w.code} className="flex gap-2">
+                  <span aria-hidden className={w.severity === "warning" ? "text-amber-700" : "text-ink-3"}>
+                    {w.severity === "warning" ? "!" : "•"}
+                  </span>
+                  <span>
+                    <span className="font-medium">{w.severity === "warning" ? "Check: " : "Note: "}</span>
+                    {w.message}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card>
+          <BivalenceSweepChart points={sweep} currentC={assumptions.bivalencePointC} />
+          <p className="mt-2 text-sm text-ink-2">
+            {targetPoint
+              ? `A bivalence point of ${formatNumber(targetPoint.bivalencePointC)} °C still covers ${formatPercent(targetPoint.coverage)} of the heat with a ${formatNumber(targetPoint.hpRatedKw)} kW heat pump (now ${formatNumber(a.hpRatedKw)} kW for ${formatPercent(a.coverage)}).`
+              : `No bivalence point between ${SWEEP_RANGE.fromC} and ${SWEEP_RANGE.toC} °C reaches ${formatPercent(TARGET_COVERAGE, 0)} coverage.`}{" "}
+            {targetPoint && targetPoint.bivalencePointC !== assumptions.bivalencePointC && (
+              <button type="button" className="font-medium text-accent underline" onClick={() => update("bivalencePointC", String(targetPoint.bivalencePointC))}>
+                Use {formatNumber(targetPoint.bivalencePointC)} °C
+              </button>
+            )}
           </p>
         </Card>
 

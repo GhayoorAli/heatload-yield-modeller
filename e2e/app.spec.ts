@@ -33,7 +33,40 @@ test.describe("portfolio", () => {
   });
 });
 
+test.describe("portfolio tools", () => {
+  test("exports the portfolio as CSV", async ({ page, request }) => {
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", "/api/buildings/export");
+    const response = await request.get("/api/buildings/export");
+    expect(response.headers()["content-type"]).toContain("text/csv");
+    expect((await response.text()).trim().split("\r\n")).toHaveLength(41);
+  });
+
+  test("portfolio settings change the rollout waves for every building", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("Rollout waves: Welle 1 0 · Welle 2 40 · Prüfen 0")).toBeVisible();
+    await page.getByText("Portfolio settings: sizing rule and wave thresholds").click();
+    await page.getByLabel("Welle 1: minimum CO₂ reduction").fill("5");
+    await page.getByRole("button", { name: "Save portfolio settings" }).click();
+    await expect(page.getByText("Rollout waves: Welle 1 40 · Welle 2 0 · Prüfen 0")).toBeVisible();
+    await page.getByText("Portfolio settings: sizing rule and wave thresholds").click();
+    await page.getByRole("button", { name: "Reset to defaults" }).click();
+    await expect(page.getByText("Rollout waves: Welle 1 0 · Welle 2 40 · Prüfen 0")).toBeVisible();
+  });
+});
+
 test.describe("building page", () => {
+  test("shows plausibility findings and applies the suggested bivalence point", async ({ page }) => {
+    await page.goto("/buildings/4");
+    await expect(page.getByRole("heading", { name: "Plausibility check" })).toBeVisible();
+    await expect(page.getByText(/Design supply temperature 70 °C is above/)).toBeVisible();
+    await expect(page.locator("figure").filter({ hasText: "Sizing trade-off" }).locator("svg").first()).toBeVisible();
+    const heatPump = page.getByRole("group", { name: "Heat pump (thermal, A7)" });
+    const before = await heatPump.textContent();
+    await page.getByRole("button", { name: /^Use -?\d+ °C$/ }).click();
+    await expect(heatPump).not.toHaveText(before ?? "");
+  });
+
   test("renders the charts", async ({ page }) => {
     await page.goto("/buildings/4");
     await expect(page.getByRole("heading", { name: "Office Frankfurt 4" })).toBeVisible();

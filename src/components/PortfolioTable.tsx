@@ -7,7 +7,7 @@ import { WAVE_LABELS, WAVES, type Wave } from "@/domain/waves";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { MAX_COMPARE } from "@/lib/waves";
 import { WaveBadge } from "./WaveBadge";
-import { buttonClass } from "./ui";
+import { buttonClass, StatusBadge } from "./ui";
 
 export interface PortfolioTableRow {
   id: number;
@@ -25,9 +25,12 @@ export interface PortfolioTableRow {
   selfConsumption: number;
   co2Reduction: number;
   wave: Wave;
+  /** Plausibility messages; `checks` counts those of severity "warning". */
+  notes: string[];
+  checks: number;
 }
 
-type SortKey = Exclude<keyof PortfolioTableRow, "id">;
+type SortKey = Exclude<keyof PortfolioTableRow, "id" | "notes" | "checks">;
 
 const COLUMNS: { key: SortKey; label: string; numeric: boolean; render: (r: PortfolioTableRow) => string }[] = [
   { key: "name", label: "Building", numeric: false, render: (r) => r.name },
@@ -146,6 +149,9 @@ export function PortfolioTable({ rows }: { rows: PortfolioTableRow[] }) {
               </th>
               {COLUMNS.map((c) => header(c.key, c.label, c.numeric))}
               {header("wave", "Wave", false)}
+              <th scope="col" className="py-2.5 pr-4 font-medium">
+                Notes
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -173,14 +179,17 @@ export function PortfolioTable({ rows }: { rows: PortfolioTableRow[] }) {
                     </td>
                   ),
                 )}
-                <td className="py-2.5 pr-4">
+                <td className="py-2.5 pr-3">
                   <WaveBadge wave={row.wave} />
+                </td>
+                <td className="py-2.5 pr-4 text-xs whitespace-nowrap text-ink-2" title={row.notes.join("\n")}>
+                  {row.notes.length === 0 ? "—" : row.checks > 0 ? <StatusBadge status="warning">{row.checks} to check</StatusBadge> : `${row.notes.length} ${row.notes.length === 1 ? "note" : "notes"}`}
                 </td>
               </tr>
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={COLUMNS.length + 2} className="px-5 py-10 text-center text-ink-2">
+                <td colSpan={COLUMNS.length + 3} className="px-5 py-10 text-center text-ink-2">
                   No building matches these filters.
                 </td>
               </tr>

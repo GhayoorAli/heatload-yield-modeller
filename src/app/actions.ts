@@ -24,6 +24,16 @@ export async function saveAssumptionsAction(buildingId: number, assumptions: Rec
   }
 }
 
+export async function savePortfolioAssumptionsAction(assumptions: Record<string, number>): Promise<ActionResult<{ updatedAt: string }>> {
+  try {
+    const saved = await (await getPortfolioService()).savePortfolioAssumptions({ assumptions });
+    revalidatePath("/", "layout");
+    return { ok: true, data: { updatedAt: saved.updatedAt } };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
 export async function sendToIrrCheckerAction(buildingId: number): Promise<ActionResult<{ url: string; defaultsSource: string }>> {
   try {
     const result = await (await getIrrCheckerService()).send(String(buildingId));

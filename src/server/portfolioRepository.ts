@@ -126,6 +126,17 @@ export function createPortfolioRepository(db: Database) {
       return now.toISOString();
     },
 
+    /** Replaces the portfolio-wide overrides (the row with building_id NULL). */
+    async savePortfolioAssumptions(values: Record<string, number>): Promise<string> {
+      const now = new Date();
+      // NULLs never conflict in a unique index, so replace instead of upserting.
+      await db.transaction(async (tx) => {
+        await tx.delete(assumptionSets).where(isNull(assumptionSets.buildingId));
+        await tx.insert(assumptionSets).values({ buildingId: null, values, updatedAt: now });
+      });
+      return now.toISOString();
+    },
+
     async countRows(): Promise<{ cities: number; buildings: number; weatherHourly: number; profileShapes: number }> {
       const count = async (table: typeof cities | typeof buildings | typeof weatherHourly | typeof profileShapes) => (await db.$count(table));
       return { cities: await count(cities), buildings: await count(buildings), weatherHourly: await count(weatherHourly), profileShapes: await count(profileShapes) };

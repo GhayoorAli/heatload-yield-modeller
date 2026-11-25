@@ -1,4 +1,6 @@
-import type { BuildingSpec } from "@/domain/building";
+import { BAND_LABELS, type BuildingSpec } from "@/domain/building";
+import { WAVE_LABELS } from "@/domain/waves";
+import { roundTo, toCsv, type CsvColumn } from "@/lib/csv";
 import type { AnnualResult } from "@/domain/simulate";
 import type { ReferenceCase, ValidationOutcome } from "@/domain/validation";
 import type { City } from "./portfolioRepository";
@@ -6,8 +8,39 @@ import type { PortfolioRow } from "./portfolioService";
 import type { StoredRun } from "./validationService";
 
 /** API shape of one portfolio row: building facts plus the annual KPIs. */
-export function portfolioItem({ building, city, annual }: PortfolioRow) {
-  return { id: building.id, name: building.name, city: city.name, constructionBand: building.constructionBand, bgfM2: building.bgfM2, kpis: annualKpis(annual) };
+export function portfolioItem({ building, city, annual, warnings }: PortfolioRow) {
+  return { id: building.id, name: building.name, city: city.name, constructionBand: building.constructionBand, bgfM2: building.bgfM2, kpis: annualKpis(annual), warnings };
+}
+
+const PORTFOLIO_CSV_COLUMNS: CsvColumn<PortfolioRow>[] = [
+  { header: "id", value: (r) => r.building.id },
+  { header: "name", value: (r) => r.building.name },
+  { header: "city", value: (r) => r.city.name },
+  { header: "construction_period", value: (r) => BAND_LABELS[r.building.constructionBand] },
+  { header: "bgf_m2", value: (r) => r.building.bgfM2 },
+  { header: "design_heat_load_kw", value: (r) => roundTo(r.annual.designHeatLoadKw, 1) },
+  { header: "heat_demand_kwh_a", value: (r) => roundTo(r.annual.heatDemandKwh, 0) },
+  { header: "specific_heat_demand_kwh_m2a", value: (r) => roundTo(r.annual.specificHeatDemandKwhM2, 1) },
+  { header: "heat_pump_kw", value: (r) => roundTo(r.annual.hpRatedKw, 1) },
+  { header: "bivalence_point_c", value: (r) => r.annual.bivalencePointC },
+  { header: "coverage", value: (r) => roundTo(r.annual.coverage, 4) },
+  { header: "jaz", value: (r) => roundTo(r.annual.jaz, 2) },
+  { header: "pv_kwp", value: (r) => roundTo(r.annual.pvKwp, 1) },
+  { header: "pv_specific_yield_kwh_kwp", value: (r) => roundTo(r.annual.pvSpecificYield, 1) },
+  { header: "battery_kwh", value: (r) => roundTo(r.annual.batteryKwh, 1) },
+  { header: "self_consumption", value: (r) => roundTo(r.annual.withBattery.selfConsumptionRatio, 4) },
+  { header: "self_consumption_without_battery", value: (r) => roundTo(r.annual.withoutBattery.selfConsumptionRatio, 4) },
+  { header: "autarky", value: (r) => roundTo(r.annual.withBattery.autarky, 4) },
+  { header: "co2_before_t_a", value: (r) => roundTo(r.annual.co2BeforeT, 1) },
+  { header: "co2_after_t_a", value: (r) => roundTo(r.annual.co2AfterT, 1) },
+  { header: "co2_reduction", value: (r) => roundTo(r.annual.co2Reduction, 4) },
+  { header: "wave", value: (r) => WAVE_LABELS[r.annual.wave] },
+  { header: "plausibility_notes", value: (r) => r.warnings.map((w) => w.code).join(" ") },
+];
+
+/** Portfolio as CSV for spreadsheets: one row per building, ratios as fractions. */
+export function portfolioCsv(rows: PortfolioRow[]): string {
+  return toCsv(rows, PORTFOLIO_CSV_COLUMNS);
 }
 
 export function annualKpis(a: AnnualResult) {

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { MonthlyResult } from "@/domain/simulate";
 import { MONTH_LABELS } from "@/domain/simulate";
+import type { SweepPoint } from "@/domain/sweep";
 import { sequentialColor, type CurvePoint, type DurationPoint, type WeekPoint } from "@/lib/chartData";
 import { formatCompact, formatNumber } from "@/lib/format";
 
@@ -159,6 +160,36 @@ export function MonthlyBalanceChart({ monthly }: { monthly: (MonthlyResult & { l
             <Bar dataKey="boilerHeatKwh" name="Heat from boiler" stackId="heat" fill="var(--series-2)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
             <Bar dataKey="pvKwh" name="PV generation" fill="var(--series-4)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
           </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </figure>
+  );
+}
+
+/** Heat pump size and coverage over the bivalence point: the sizing trade-off. */
+export function BivalenceSweepChart({ points, currentC }: { points: SweepPoint[]; currentC: number }) {
+  const data = points.map((p) => ({ ...p, coveragePct: p.coverage * 100 }));
+  return (
+    <figure>
+      <figcaption className="mb-3 text-sm font-medium">Sizing trade-off: heat pump size and coverage over the bivalence point</figcaption>
+      <div className="h-60">
+        <ResponsiveContainer>
+          <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 8 }}>
+            <CartesianGrid vertical={false} stroke="var(--grid)" />
+            <XAxis dataKey="bivalencePointC" type="number" domain={["dataMin", "dataMax"]} {...AXIS} tickFormatter={(t: number) => `${t} °C`} />
+            <YAxis yAxisId="kw" {...AXIS} width={56} tickFormatter={(v: number) => formatCompact(v)} label={{ value: "kW", angle: -90, position: "insideLeft", fontSize: 12, fill: "var(--text-muted)" }} />
+            <YAxis yAxisId="cov" orientation="right" {...AXIS} width={48} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v} %`} />
+            <Tooltip
+              contentStyle={TOOLTIP_STYLE}
+              labelFormatter={(t) => `Bivalence point ${t} °C`}
+              formatter={(v, name) => [name === "Coverage" ? `${formatNumber(Number(v), 1)} %` : `${formatNumber(Number(v))} kW`, name]}
+            />
+            <Legend formatter={legendText} />
+            <ReferenceLine yAxisId="cov" y={90} stroke="var(--text-secondary)" strokeDasharray="4 4" label={{ value: "90 % target", position: "insideBottomLeft", fontSize: 12, fill: "var(--text-secondary)" }} />
+            <ReferenceLine yAxisId="kw" x={currentC} stroke="var(--text-secondary)" label={{ value: "Current", position: "insideTopRight", fontSize: 12, fill: "var(--text-secondary)" }} />
+            <Line yAxisId="kw" dataKey="hpRatedKw" name="Heat pump size" stroke="var(--series-1)" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line yAxisId="cov" dataKey="coveragePct" name="Coverage" stroke="var(--series-2)" strokeWidth={2} dot={false} isAnimationActive={false} />
+          </LineChart>
         </ResponsiveContainer>
       </div>
     </figure>

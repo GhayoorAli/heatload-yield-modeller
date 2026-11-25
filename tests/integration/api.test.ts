@@ -26,6 +26,8 @@ const simulationRoute = await import("@/app/api/buildings/[id]/simulation/route"
 const assumptionsRoute = await import("@/app/api/buildings/[id]/assumptions/route");
 const sendRoute = await import("@/app/api/buildings/[id]/send-to-irr-checker/route");
 const validationRoute = await import("@/app/api/validation/route");
+const exportRoute = await import("@/app/api/buildings/export/route");
+const portfolioAssumptionsRoute = await import("@/app/api/assumptions/route");
 
 const BASE = "http://localhost/api";
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -58,6 +60,7 @@ describe("GET /api/buildings", () => {
     expect(buildings).toHaveLength(40);
     expect(buildings[0].kpis).toHaveProperty("jaz");
     expect(buildings[0].kpis).toHaveProperty("wave");
+    expect(Array.isArray(buildings[0].warnings)).toBe(true);
   });
 });
 
@@ -119,6 +122,58 @@ describe("PUT /api/buildings/:id/assumptions", () => {
     expect((await assumptionsRoute.PUT(put("7", { assumptions: {} }), params("7"))).status).toBe(401);
     expect((await assumptionsRoute.PUT(put("7", { assumptions: {} }, { authorization: "Bearer wrong" }), params("7"))).status).toBe(401);
     expect((await assumptionsRoute.PUT(put("7", { assumptions: {} }, { authorization: "Bearer secret" }), params("7"))).status).toBe(200);
+  });
+});
+
+describe("GET /api/buildings/export", () => {
+  it("downloads the portfolio as CSV with one row per building", async () => {
+    const response = await exportRoute.GET();
+    expect(response.headers.get("content-type")).toMatch(/text\/csv/);
+    expect(response.headers.get("content-disposition")).toMatch(/heatload-portfolio\.csv/);
+    const lines = (await response.text()).trim().split("\r\n");
+    expect(lines).toHaveLength(41);
+    expect(lines[0].split(",").slice(0, 3)).toEqual(["id", "name", "city"]);
+    expect(lines[1]).toMatch(/^1,Office Frankfurt 1,Frankfurt,/);
+  });
+});
+
+describe("/api/assumptions (portfolio-wide)", () => {
+  const putPortfolio = (body: unknown, headers: Record<string, string> = {}) =>
+    new Request(`${BASE}/assumptions`, { method: "PUT", body: JSON.stringify(body), headers: { "content-type": "application/json", ...headers } });
+  const kpis = async (id: number) => ((await (await buildingsRoute.GET()).json()).buildings as { id: number; kpis: { heatPumpKw: number; wave: string } }[]).find((b) => b.id === id)?.kpis;
+
+  afterEach(async () => {
+    await portfolioAssumptionsRoute.PUT(putPortfolio({ assumptions: {} }));
+  });
+
+  it("returns the defaults when nothing is overridden", async () => {
+    const body = await (await portfolioAssumptionsRoute.GET()).json();
+    expect(body.overrides).toEqual({});
+    expect(body.assumptions.bivalencePointC).toBe(-5);
+  });
+
+  it("applies a portfolio override to every building, and a building override still wins", async () => {
+    const before = await kpis(10);
+    expect((await portfolioAssumptionsRoute.PUT(putPortfolio({ assumptions: { bivalencePointC: 2 } }))).status).toBe(200);
+    expect((await kpis(10))?.heatPumpKw).toBeLessThan(before?.heatPumpKw ?? 0);
+    await assumptionsRoute.PUT(put("10", { assumptions: { bivalencePointC: -5 } }), params("10"));
+    expect((await kpis(10))?.heatPumpKw).toBeCloseTo(before?.heatPumpKw ?? 0, 6);
+    await assumptionsRoute.PUT(put("10", { assumptions: {} }), params("10"));
+  });
+
+  it("changes the rollout waves when the thresholds change", async () => {
+    expect((await kpis(1))?.wave).toBe("welle2");
+    await portfolioAssumptionsRoute.PUT(putPortfolio({ assumptions: { wave1MinCo2Reduction: 0.05 } }));
+    expect((await kpis(1))?.wave).toBe("welle1");
+  });
+
+  it("answers 400 with field paths and 401 without the token", async () => {
+    const bad = await portfolioAssumptionsRoute.PUT(putPortfolio({ assumptions: { wave1MinJaz: 99 } }));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).issues[0].path).toBe("assumptions.wave1MinJaz");
+    vi.stubEnv("API_TOKEN", "secret");
+    expect((await portfolioAssumptionsRoute.PUT(putPortfolio({ assumptions: {} }))).status).toBe(401);
+    vi.stubEnv("API_TOKEN", "");
   });
 });
 
