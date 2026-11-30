@@ -55,6 +55,28 @@ test.describe("portfolio tools", () => {
   });
 });
 
+test.describe("navigation", () => {
+  test("moves between the portfolio and building pages repeatedly without a page error", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/");
+    const names = ["Office Berlin 1", "Office Berlin 4", "Office Berlin 1", "Office Frankfurt 1", "Office Berlin 1", "Office Köln 2"];
+    for (let i = 0; i < 18; i++) {
+      const name = names[i % names.length];
+      const link = page.getByRole("link", { name, exact: true }).filter(visible);
+      await link.hover();
+      await link.click();
+      await expect(page.getByRole("heading", { name, level: 1 }).filter(visible)).toBeVisible();
+      await expect(page.getByRole("group", { name: "Jahresarbeitszahl (JAZ)" }).filter(visible)).toBeVisible();
+      // Alternate between the browser's back button and the link.
+      if (i % 3 === 0) await page.goBack();
+      else await page.getByRole("link", { name: "← Portfolio" }).filter(visible).click();
+      await expect(page.getByText("40 of 40 buildings").filter(visible)).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("own buildings", () => {
   test("adds a building with typical values, shows it everywhere and deletes it again", async ({ page, request }) => {
     await page.goto("/");

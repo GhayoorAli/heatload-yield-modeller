@@ -22,7 +22,7 @@ Status 25 November 2026. Model version 1.1.0. Commits on `main`, nothing pushed.
 pnpm check      tsc ✓, eslint ✓
                 Test Files  23 passed (23)
                 Tests       275 passed (275)
-pnpm test:e2e   14 passed (26.8s)
+pnpm test:e2e   15 passed (49.6s)
 pytest          18 passed in 0.69s
 pnpm validate   PASS rb1-heat-load  reference 6.48 kW         engine 6.480     deviation  0.00 %
                 PASS rb2-jaz        reference 3.8             engine 3.844     deviation +1.16 %  carnotEfficiency=0.4296
