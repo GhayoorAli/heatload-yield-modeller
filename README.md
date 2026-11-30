@@ -82,7 +82,8 @@ e2e/                 Playwright
 
 ## What you can do with it
 
-- **Portfolio (`/`).** KPI tiles, 40 buildings with filter, sort and compare, wave counts, a notes column with plausibility findings, and **Export CSV**.
+- **Portfolio (`/`).** KPI tiles, 40 sample buildings with filter, sort and compare, wave counts, a notes column with plausibility findings, and **Export CSV**.
+- **Add building (`/buildings/new`).** Enter a building of your own in one of the 8 cities. Only name, city, construction period, floor area and floors are required; geometry, U-values, ventilation, heating and demand are pre-filled with the typical values of the construction period and stay editable. Own buildings are marked "Own", are simulated, compared, exported and sent to Project 1 like the samples, and can be deleted. The 40 sample buildings cannot be deleted, and `pnpm db:seed` leaves own buildings alone.
 - **Portfolio settings.** Set the bivalence point, battery size and wave thresholds once for all buildings; the portfolio is re-simulated on save.
 - **Building (`/buildings/[id]`).** Every assumption is editable and re-simulates in the browser. The page shows:
   - plausibility findings (for example "design supply temperature above the heat pump limit");
@@ -96,6 +97,8 @@ e2e/                 Playwright
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/buildings` | Portfolio with annual KPIs and plausibility findings |
+| POST | `/api/buildings` | Adds an own building (201). Body: `name`, `cityId`, `constructionBand`, `bgfM2`, `floors`; optional `aspectRatio`, `roofAreaM2`, `windowRatio`, `uWall`, `uRoof`, `uWindow`, `uFloor`, `airChange`, `heatRecovery`, `boilerEfficiency`, `designSupplyTempC`, `electricityKwhA`, `dhwKwhA`. Bearer token when `API_TOKEN` is set |
+| DELETE | `/api/buildings/:id` | Deletes an own building (204); 403 for a sample building. Bearer token when `API_TOKEN` is set |
 | GET | `/api/buildings/export` | Portfolio KPIs as a CSV download (one row per building) |
 | GET | `/api/buildings/:id` | Building facts and effective assumptions |
 | GET | `/api/buildings/:id/simulation` | Annual and monthly results; `?hourly=1` adds the 8,760-hour series |
@@ -296,7 +299,8 @@ Cached responses are reused, so re-running is offline and produces identical fil
 
 - Dynamic thermal simulation (thermal mass, solar gains per facade, zones)
 - Cooling demand
-- Real customer buildings or personal data
+- Real customer buildings or personal data in the repository (own buildings can be added at runtime, in the 8 cities with stored weather)
+- Editing a building's facts after it was added (delete and add it again)
 - Grid fees, tariffs and finance (Project 1)
 - User accounts and multi-tenancy
 - Hydraulics, pipe sizing and radiator-by-radiator analysis

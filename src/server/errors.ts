@@ -28,6 +28,14 @@ export class ValidationError extends Error {
   }
 }
 
+/** The request is understood but not allowed, e.g. deleting a sample building. */
+export class ForbiddenError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
+
 /** Project 1 (Retrofit IRR Checker) could not be reached or answered unexpectedly. */
 export class UpstreamError extends Error {
   constructor(message: string) {

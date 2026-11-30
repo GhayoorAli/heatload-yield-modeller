@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { assumptionOverridesSchema, resolveAssumptions, type AssumptionOverrides, type Assumptions } from "@/domain/assumptions";
-import type { BuildingSpec } from "@/domain/building";
+import { buildingInputSchema, resolveBuildingInput } from "@/domain/buildingInput";
 import { checkPlausibility, type PlausibilityWarning } from "@/domain/plausibility";
 import { simulate, type Climate, type Profiles, type SimulationResult } from "@/domain/simulate";
-import { NotFoundError, ValidationError } from "./errors";
-import type { City, PortfolioRepository } from "./portfolioRepository";
+import { ForbiddenError, NotFoundError, ValidationError } from "./errors";
+import type { City, PortfolioRepository, StoredBuilding } from "./portfolioRepository";
 
 export const PROFILE_NAMES = { g1: "g1_elec", dhw: "dhw_office" } as const;
+
+/** Every page load simulates the whole portfolio, so user-added buildings are capped. */
+export const MAX_CUSTOM_BUILDINGS = 60;
 
 const idSchema = z.coerce.number().int().positive().max(2_147_483_647);
 
@@ -25,14 +28,14 @@ function parseOverrides(values: unknown): AssumptionOverrides {
 }
 
 export interface PortfolioRow {
-  building: BuildingSpec;
+  building: StoredBuilding;
   city: City;
   annual: SimulationResult["annual"];
   warnings: PlausibilityWarning[];
 }
 
 export interface BuildingDetail {
-  building: BuildingSpec;
+  building: StoredBuilding;
   city: City;
   /** Building overrides only; the effective set is `assumptions`. */
   overrides: AssumptionOverrides;
@@ -108,6 +111,35 @@ export function createPortfolioService(repository: PortfolioRepository) {
       const stored = await repository.getAssumptions(id);
       const updatedAt = await repository.saveBuildingAssumptions(id, parsed.data as Record<string, number>);
       return { overrides: parsed.data, assumptions: resolveAssumptions({ ...parseOverrides(stored.portfolio), ...parsed.data }), updatedAt };
+    },
+
+    async cities(): Promise<City[]> {
+      return repository.listCities();
+    },
+
+    /** Adds a building of the user's own; optional fields fall back to the typical values of its construction period. */
+    async createBuilding(body: unknown): Promise<StoredBuilding> {
+      const parsed = buildingInputSchema.safeParse(body);
+      if (!parsed.success) throw ValidationError.fromZod(parsed.error);
+      const [city, existing, customCount] = await Promise.all([repository.getCity(parsed.data.cityId), repository.listBuildings(), repository.countCustomBuildings()]);
+      if (!city) throw new ValidationError([{ path: "cityId", message: "Choose one of the cities with stored weather data" }]);
+      const name = parsed.data.name.toLocaleLowerCase("de");
+      if (existing.some((b) => b.name.toLocaleLowerCase("de") === name)) {
+        throw new ValidationError([{ path: "name", message: "A building with this name already exists" }]);
+      }
+      if (customCount >= MAX_CUSTOM_BUILDINGS) {
+        throw new ValidationError([{ path: "", message: `At most ${MAX_CUSTOM_BUILDINGS} own buildings can be stored; delete one first` }]);
+      }
+      return repository.createBuilding(resolveBuildingInput(parsed.data));
+    },
+
+    /** Deletes a building the user added. The 40 sample buildings stay. */
+    async deleteBuilding(rawId: string): Promise<void> {
+      const id = parseBuildingId(rawId);
+      const building = await repository.getBuilding(id);
+      if (!building) throw new NotFoundError("Building");
+      if (!building.custom) throw new ForbiddenError("Sample buildings cannot be deleted");
+      await repository.deleteCustomBuilding(id);
     },
 
     /** Portfolio-wide overrides and the effective defaults every building starts from. */

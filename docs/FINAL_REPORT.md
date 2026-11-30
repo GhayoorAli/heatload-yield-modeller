@@ -14,15 +14,15 @@ Status 25 November 2026. Model version 1.1.0. Commits on `main`, nothing pushed.
 | Heizlast, JAZ, PV self-consumption hourly | all 40 | **all 40**, 8,760 h each | `/api/buildings/:id/simulation?hourly=1` |
 | Published reference buildings | 3 | **3**: RB1 DIN EN 12831 worked example (Krause); RB2 Fraunhofer ISE WPsmart ID 350; RB3 Ertragsstudie 2020 PLZ 60 | `/validation` |
 | Max deviation per reference | ≤ 6 % | RB1 **0.00 %** ✓, RB2 **+1.16 %** ✓, RB3 **+3.07 %** ✓; max 3.07 % | `pnpm validate`, `src/domain/validation.reference.test.ts` |
-| Automated formula tests | ≥ 95 | **180** unit tests in `src/domain` (134 named `formula: <key>`, covering all 35 registry formulas); 211 unit tests in total | Vitest output, below |
+| Automated formula tests | ≥ 95 | **180** unit tests in `src/domain` (134 named `formula: <key>`, covering all 35 registry formulas); 228 unit tests in total | Vitest output, below |
 
 ### Test output
 
 ```
 pnpm check      tsc ✓, eslint ✓
-                Test Files  21 passed (21)
-                Tests       245 passed (245)
-pnpm test:e2e   12 passed (21.9s)
+                Test Files  23 passed (23)
+                Tests       275 passed (275)
+pnpm test:e2e   14 passed (26.8s)
 pytest          18 passed in 0.69s
 pnpm validate   PASS rb1-heat-load  reference 6.48 kW         engine 6.480     deviation  0.00 %
                 PASS rb2-jaz        reference 3.8             engine 3.844     deviation +1.16 %  carnotEfficiency=0.4296
@@ -30,7 +30,7 @@ pnpm validate   PASS rb1-heat-load  reference 6.48 kW         engine 6.480     d
 coverage        src/domain 100 % lines, 99.5 % statements, 96.3 % branches (threshold 90 % lines)
 ```
 
-The 245 Vitest tests break down as 211 unit tests and 34 integration tests.
+The 275 Vitest tests break down as 228 unit tests and 47 integration tests (measured on 30 Nov 2026, after the "Add building" feature).
 
 ### PostgreSQL proof
 
@@ -117,6 +117,20 @@ Reviewed against the job description and the CV; these go beyond the brief:
 | **Real Project 1 check** | Was open in the first delivery | See *Known limitations* |
 
 The model version is 1.1.0 because the building data changed. The three reference results are unchanged, since none of them uses the sample buildings.
+
+## Added on 30 Nov 2026: own buildings
+
+The first delivery had a fixed set of 40 sample buildings. A user can now add buildings of their own.
+
+| Part | What it does | Where |
+|---|---|---|
+| **Form** | Five required fields (name, city, construction period, floor area, floors). The other 13 are pre-filled with the typical values of the construction period (the rules the sample buildings are generated with) and stay editable | `/buildings/new`, `src/components/NewBuildingForm.tsx` |
+| **Rules** | One registry of fields with ranges drives the Zod schema and the form. A roof larger than the footprint is rejected, as are duplicate names and unknown cities | `src/domain/buildingInput.ts` |
+| **Storage** | `buildings.custom` marks own buildings; their ids come from a sequence starting at 1001, so they never collide with sample ids. Re-seeding leaves them alone | migration `drizzle/0001_*.sql`, `src/server/seed.ts` |
+| **API** | `POST /api/buildings` (201), `DELETE /api/buildings/:id` (204; 403 for a sample building) | `src/app/api/buildings` |
+| **Delete** | Two-step confirmation on the building page, only for own buildings | `src/components/DeleteBuildingButton.tsx` |
+
+Limits: a building must be in one of the 8 cities with stored weather; at most 60 own buildings; a building's facts cannot be edited after adding (delete and add again). The engine and the model version (1.1.0) are unchanged, and so are the 40 sample buildings and the three reference results. Verified on PGlite and on PostgreSQL 16.15 (create, simulate, delete).
 
 ## RB2: resolution
 

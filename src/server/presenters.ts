@@ -1,15 +1,15 @@
-import { BAND_LABELS, type BuildingSpec } from "@/domain/building";
+import { BAND_LABELS } from "@/domain/building";
 import { WAVE_LABELS } from "@/domain/waves";
 import { roundTo, toCsv, type CsvColumn } from "@/lib/csv";
 import type { AnnualResult } from "@/domain/simulate";
 import type { ReferenceCase, ValidationOutcome } from "@/domain/validation";
-import type { City } from "./portfolioRepository";
+import type { City, StoredBuilding } from "./portfolioRepository";
 import type { PortfolioRow } from "./portfolioService";
 import type { StoredRun } from "./validationService";
 
 /** API shape of one portfolio row: building facts plus the annual KPIs. */
 export function portfolioItem({ building, city, annual, warnings }: PortfolioRow) {
-  return { id: building.id, name: building.name, city: city.name, constructionBand: building.constructionBand, bgfM2: building.bgfM2, kpis: annualKpis(annual), warnings };
+  return { id: building.id, name: building.name, city: city.name, constructionBand: building.constructionBand, bgfM2: building.bgfM2, custom: building.custom, kpis: annualKpis(annual), warnings };
 }
 
 const PORTFOLIO_CSV_COLUMNS: CsvColumn<PortfolioRow>[] = [
@@ -36,6 +36,7 @@ const PORTFOLIO_CSV_COLUMNS: CsvColumn<PortfolioRow>[] = [
   { header: "co2_reduction", value: (r) => roundTo(r.annual.co2Reduction, 4) },
   { header: "wave", value: (r) => WAVE_LABELS[r.annual.wave] },
   { header: "plausibility_notes", value: (r) => r.warnings.map((w) => w.code).join(" ") },
+  { header: "source", value: (r) => (r.building.custom ? "own" : "sample") },
 ];
 
 /** Portfolio as CSV for spreadsheets: one row per building, ratios as fractions. */
@@ -64,7 +65,7 @@ export function annualKpis(a: AnnualResult) {
   };
 }
 
-export function buildingFacts(building: BuildingSpec, city: City) {
+export function buildingFacts(building: StoredBuilding, city: City) {
   return { ...building, city: { id: city.id, name: city.name, lat: city.lat, lon: city.lon, designTempC: city.designTempC, designTempSource: city.designTempSource } };
 }
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PortfolioTable, type PortfolioTableRow } from "@/components/PortfolioTable";
@@ -34,6 +35,7 @@ async function Portfolio() {
   const tableRows: PortfolioTableRow[] = rows.map(({ building, city, annual, warnings }) => ({
     id: building.id,
     name: building.name,
+    custom: building.custom,
     city: city.name,
     band: building.constructionBand,
     bgfM2: building.bgfM2,
@@ -74,11 +76,16 @@ export default function PortfolioPage() {
     <>
       <PageHeader
         title="Portfolio"
-        description="40 sample office buildings in 8 German cities, each simulated hour by hour for one weather year (2019): heat load, bivalent air-water heat pump, rooftop PV and battery."
+        description="40 sample office buildings in 8 German cities, plus any you add, each simulated hour by hour for one weather year (2019): heat load, bivalent air-water heat pump, rooftop PV and battery."
         actions={
-          <a href="/api/buildings/export" download className={buttonClass()}>
-            Export CSV
-          </a>
+          <>
+            <a href="/api/buildings/export" download className={buttonClass()}>
+              Export CSV
+            </a>
+            <Link href="/buildings/new" className={buttonClass("primary")}>
+              Add building
+            </Link>
+          </>
         }
       />
       <Suspense fallback={<div className="h-96 animate-pulse rounded-lg border border-line bg-card" />}>

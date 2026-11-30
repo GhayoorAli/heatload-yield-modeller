@@ -55,6 +55,62 @@ test.describe("portfolio tools", () => {
   });
 });
 
+test.describe("own buildings", () => {
+  test("adds a building with typical values, shows it everywhere and deletes it again", async ({ page, request }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Add building" }).click();
+    await expect(page.getByRole("heading", { name: "Add building" })).toBeVisible();
+
+    // Submitting the empty form marks the required fields instead of sending anything.
+    await page.getByRole("button", { name: "Add building" }).click();
+    await expect(page.getByText("Enter a name")).toBeVisible();
+    await expect(page.getByText("Please correct the marked fields.")).toBeVisible();
+
+    const form = page.locator("form").filter({ hasText: "Basics" });
+    await form.getByLabel(/^Name/).fill("E2E Office Hannover");
+    await form.getByLabel(/^City/).selectOption({ label: "Hannover" });
+    await form.getByLabel(/^Construction period/).selectOption("before_1978");
+    await page.getByLabel(/^Gross floor area/).fill("6000");
+    await page.getByLabel(/^Floors/).fill("4");
+    // Typical values of the period appear and stay editable.
+    await expect(page.getByLabel(/^Roof area/)).toHaveValue("1500");
+    await expect(page.getByLabel(/^U-value window/)).toHaveValue("4.3");
+    await page.getByLabel(/^Roof area/).fill("9000");
+    await expect(page.getByText(/Roof area cannot exceed the footprint of 1500 m²/)).toBeVisible();
+    await page.getByRole("button", { name: "Reset to typical values" }).click();
+    await expect(page.getByLabel(/^Roof area/)).toHaveValue("1500");
+    await page.getByLabel(/^U-value window/).fill("1.3");
+    await page.getByRole("button", { name: "Add building" }).click();
+
+    await expect(page.getByRole("heading", { name: "E2E Office Hannover" })).toBeVisible();
+    await expect(page).toHaveURL(/\/buildings\/\d+$/);
+    await expect(page.getByText("Own building")).toBeVisible();
+    await expect(page.getByText("1 / 1.3 / 1.3 / 1.2 W/m²K")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Jahresarbeitszahl (JAZ)" })).toBeVisible();
+    const url = page.url();
+
+    await page.goto("/");
+    await expect(page.getByText("41 of 41 buildings")).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: /E2E Office Hannover/ })).toContainText("Own");
+    expect((await (await request.get("/api/buildings/export")).text()).trim().split("\r\n").at(-1)).toMatch(/E2E Office Hannover,Hannover,.*,own$/);
+
+    await page.goto(url);
+    await page.getByRole("button", { name: "Delete building" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Delete building" }).click();
+    await page.getByRole("button", { name: "Yes, delete" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByText("40 of 40 buildings")).toBeVisible();
+    expect((await request.get(`/api/buildings/${url.split("/").at(-1)}`)).status()).toBe(404);
+  });
+
+  test("offers no delete button on a sample building", async ({ page }) => {
+    await page.goto("/buildings/4");
+    await expect(page.getByRole("heading", { name: "Office Frankfurt 4" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete building" })).toHaveCount(0);
+  });
+});
+
 test.describe("building page", () => {
   test("shows plausibility findings and applies the suggested bivalence point", async ({ page }) => {
     await page.goto("/buildings/4");

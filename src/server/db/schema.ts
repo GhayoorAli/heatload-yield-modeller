@@ -1,4 +1,4 @@
-import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, doublePrecision, index, integer, jsonb, pgSequence, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { UValues } from "@/domain/building";
 
 export const cities = pgTable("cities", {
@@ -40,6 +40,10 @@ export const profileShapes = pgTable(
   (table) => [primaryKey({ columns: [table.name, table.hourOfYear] })],
 );
 
+/** Ids of user-added buildings; sample buildings keep the ids of the CSV (1–40). */
+export const CUSTOM_BUILDING_ID_START = 1001;
+export const customBuildingIdSeq = pgSequence("custom_building_id_seq", { startWith: CUSTOM_BUILDING_ID_START });
+
 export const buildings = pgTable(
   "buildings",
   {
@@ -61,6 +65,8 @@ export const buildings = pgTable(
     designSupplyTempC: doublePrecision("design_supply_temp_c").notNull(),
     electricityKwhA: doublePrecision("electricity_kwh_a").notNull(),
     dhwKwhA: doublePrecision("dhw_kwh_a").notNull(),
+    /** true = added by the user; false = one of the seeded sample buildings. */
+    custom: boolean("custom").notNull().default(false),
   },
   (table) => [index("buildings_city_idx").on(table.cityId)],
 );

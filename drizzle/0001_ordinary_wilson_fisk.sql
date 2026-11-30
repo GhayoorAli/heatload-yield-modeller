@@ -1,0 +1,2 @@
+CREATE SEQUENCE "public"."custom_building_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1001 CACHE 1;--> statement-breakpoint
+ALTER TABLE "buildings" ADD COLUMN "custom" boolean DEFAULT false NOT NULL;

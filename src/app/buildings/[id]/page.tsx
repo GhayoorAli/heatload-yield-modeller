@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BuildingWorkspace } from "@/components/BuildingWorkspace";
-import { PageHeader } from "@/components/ui";
+import { DeleteBuildingButton } from "@/components/DeleteBuildingButton";
+import { PageHeader, StatusBadge } from "@/components/ui";
 import { resolveAssumptions } from "@/domain/assumptions";
 import { BAND_LABELS } from "@/domain/building";
 import { formatNumber } from "@/lib/format";
@@ -22,12 +23,20 @@ async function Building({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <PageHeader
-        title={building.name}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {building.name}
+            {building.custom && <StatusBadge status="neutral">Own building</StatusBadge>}
+          </span>
+        }
         description={`${city.name} · built ${BAND_LABELS[building.constructionBand]} · ${formatNumber(building.bgfM2)} m² BGF · ${building.floors} floors. Change an assumption and every result below is re-simulated instantly in your browser.`}
         actions={
-          <Link href="/" className="text-sm text-ink-2 hover:text-ink">
-            ← Portfolio
-          </Link>
+          <div className="flex flex-wrap items-center gap-4">
+            {building.custom && <DeleteBuildingButton buildingId={building.id} name={building.name} />}
+            <Link href="/" className="text-sm text-ink-2 hover:text-ink">
+              ← Portfolio
+            </Link>
+          </div>
         }
       />
       <BuildingWorkspace

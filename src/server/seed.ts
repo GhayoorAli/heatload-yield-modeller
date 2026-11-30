@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import type { ProcessedData } from "./data/processed";
 import { buildings, cities, profileShapes, weatherHourly } from "./db/schema";
 import type { Database } from "./db/types";
@@ -19,6 +19,7 @@ export interface SeedSummary {
 /**
  * Loads data/processed into the database. Idempotent: cities and buildings are
  * upserted (so saved assumption overrides survive), hourly series are replaced.
+ * Buildings the user added (custom = true) are left alone.
  */
 export async function seedProcessedData(db: Database, data: ProcessedData): Promise<SeedSummary> {
   await db.transaction(async (tx) => {
@@ -28,7 +29,7 @@ export async function seedProcessedData(db: Database, data: ProcessedData): Prom
     }
     for (const b of data.buildings) {
       const { id, ...rest } = b;
-      await tx.insert(buildings).values({ id, ...rest }).onConflictDoUpdate({ target: buildings.id, set: rest });
+      await tx.insert(buildings).values({ id, ...rest, custom: false }).onConflictDoUpdate({ target: buildings.id, set: { ...rest, custom: false } });
     }
     await tx.delete(weatherHourly);
     await insertBatches(data.weather, (batch) =>
@@ -38,9 +39,9 @@ export async function seedProcessedData(db: Database, data: ProcessedData): Prom
     );
     await tx.delete(profileShapes);
     await insertBatches(data.profiles, (batch) => tx.insert(profileShapes).values(batch.map((p) => ({ name: p.name, hourOfYear: p.hour_of_year, value: p.value }))));
-    // Buildings removed from the CSV disappear from the database too.
+    // Sample buildings removed from the CSV disappear from the database too.
     const ids = data.buildings.map((b) => b.id);
-    await tx.delete(buildings).where(sql`${buildings.id} not in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`);
+    await tx.delete(buildings).where(and(eq(buildings.custom, false), notInArray(buildings.id, ids)));
   });
   return { cities: data.cities.length, buildings: data.buildings.length, weatherHourly: data.weather.length, profileShapes: data.profiles.length };
 }

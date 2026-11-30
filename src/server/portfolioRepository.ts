@@ -1,7 +1,8 @@
-import { asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { buildingSpecSchema, type BuildingSpec } from "@/domain/building";
+import type { NewBuilding } from "@/domain/buildingInput";
 import { WEATHER_YEAR, type Climate } from "@/domain/simulate";
-import { assumptionSets, buildings, cities, profileShapes, weatherHourly, type BuildingRow, type CityRow } from "./db/schema";
+import { assumptionSets, buildings, cities, customBuildingIdSeq, profileShapes, weatherHourly, type BuildingRow, type CityRow } from "./db/schema";
 import type { Database } from "./db/types";
 
 export interface City {
@@ -17,9 +18,12 @@ function toCity(row: CityRow): City {
   return { id: row.id, name: row.name, lat: row.lat, lon: row.lon, designTempC: row.designTempC, designTempSource: row.designTempSource };
 }
 
+/** A building as stored: the engine's spec plus whether the user added it. */
+export type StoredBuilding = BuildingSpec & { custom: boolean };
+
 /** Stored rows are re-validated on read so a schema change never feeds the engine bad data silently. */
-function toBuilding(row: BuildingRow): BuildingSpec {
-  return buildingSpecSchema.parse({
+function toBuilding(row: BuildingRow): StoredBuilding {
+  const spec = buildingSpecSchema.parse({
     id: row.id,
     name: row.name,
     cityId: row.cityId,
@@ -37,6 +41,7 @@ function toBuilding(row: BuildingRow): BuildingSpec {
     electricityKwhA: row.electricityKwhA,
     dhwKwhA: row.dhwKwhA,
   });
+  return { ...spec, custom: row.custom };
 }
 
 type SeriesKey = "tempC" | "windMs" | "poaEastWm2" | "poaWestWm2" | "eastBeamWm2" | "eastDiffuseWm2" | "westBeamWm2" | "westDiffuseWm2";
@@ -63,13 +68,32 @@ export function createPortfolioRepository(db: Database) {
       return row ? toCity(row) : null;
     },
 
-    async listBuildings(): Promise<BuildingSpec[]> {
+    async listBuildings(): Promise<StoredBuilding[]> {
       return (await db.select().from(buildings).orderBy(asc(buildings.id))).map(toBuilding);
     },
 
-    async getBuilding(id: number): Promise<BuildingSpec | null> {
+    async getBuilding(id: number): Promise<StoredBuilding | null> {
       const [row] = await db.select().from(buildings).where(eq(buildings.id, id));
       return row ? toBuilding(row) : null;
+    },
+
+    /** Stores a user-added building; its id comes from a sequence that starts above the sample ids. */
+    async createBuilding(values: NewBuilding): Promise<StoredBuilding> {
+      const [row] = await db
+        .insert(buildings)
+        .values({ ...values, id: sql`nextval('${sql.raw(customBuildingIdSeq.seqName ?? "custom_building_id_seq")}')`, custom: true })
+        .returning();
+      return toBuilding(row);
+    },
+
+    /** Deletes a user-added building with its assumptions; sample buildings are never deleted here. */
+    async deleteCustomBuilding(id: number): Promise<boolean> {
+      const deleted = await db.delete(buildings).where(and(eq(buildings.id, id), eq(buildings.custom, true))).returning({ id: buildings.id });
+      return deleted.length > 0;
+    },
+
+    async countCustomBuildings(): Promise<number> {
+      return db.$count(buildings, eq(buildings.custom, true));
     },
 
     /** Weather of one or more cities, each as gap-free 8,760-hour arrays. */

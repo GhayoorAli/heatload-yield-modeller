@@ -12,6 +12,8 @@ import { buttonClass, StatusBadge } from "./ui";
 export interface PortfolioTableRow {
   id: number;
   name: string;
+  /** Added by the user, not one of the sample buildings. */
+  custom: boolean;
   city: string;
   band: ConstructionBand;
   bgfM2: number;
@@ -30,7 +32,7 @@ export interface PortfolioTableRow {
   checks: number;
 }
 
-type SortKey = Exclude<keyof PortfolioTableRow, "id" | "notes" | "checks">;
+type SortKey = Exclude<keyof PortfolioTableRow, "id" | "custom" | "notes" | "checks">;
 
 const COLUMNS: { key: SortKey; label: string; numeric: boolean; render: (r: PortfolioTableRow) => string }[] = [
   { key: "name", label: "Building", numeric: false, render: (r) => r.name },
@@ -172,6 +174,11 @@ export function PortfolioTable({ rows }: { rows: PortfolioTableRow[] }) {
                       <Link href={`/buildings/${row.id}`} className="hover:underline">
                         {row.name}
                       </Link>
+                      {row.custom && (
+                        <span className="ml-2 align-middle">
+                          <StatusBadge status="neutral">Own</StatusBadge>
+                        </span>
+                      )}
                     </th>
                   ) : (
                     <td key={c.key} className={`py-2.5 pr-3 whitespace-nowrap ${c.numeric ? "tabular text-right" : "text-ink-2"}`}>

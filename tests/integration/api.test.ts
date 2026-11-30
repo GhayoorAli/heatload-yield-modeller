@@ -133,6 +133,8 @@ describe("GET /api/buildings/export", () => {
     const lines = (await response.text()).trim().split("\r\n");
     expect(lines).toHaveLength(41);
     expect(lines[0].split(",").slice(0, 3)).toEqual(["id", "name", "city"]);
+    expect(lines[0].split(",").at(-1)).toBe("source");
+    expect(lines[1].split(",").at(-1)).toBe("sample");
     expect(lines[1]).toMatch(/^1,Office Frankfurt 1,Frankfurt,/);
   });
 });
@@ -238,5 +240,66 @@ describe("POST /api/buildings/:id/send-to-irr-checker (Project 1 contract, stub 
     const response = await sendRoute.POST(post("4"), params("4"));
     expect(response.status).toBe(502);
     expect((await response.json()).error).toMatch(/not reachable/);
+  });
+});
+
+describe("own buildings: POST /api/buildings and DELETE /api/buildings/:id", () => {
+  const create = (body: unknown, headers: Record<string, string> = {}) =>
+    new Request(`${BASE}/buildings`, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { "content-type": "application/json", ...headers } });
+  const remove = (id: string, headers: Record<string, string> = {}) => new Request(`${BASE}/buildings/${id}`, { method: "DELETE", headers });
+  const INPUT = { name: "API Office Stuttgart", cityId: 6, constructionBand: "2002_2015", bgfM2: 3000, floors: 3, uWindow: 1.1 };
+  let id = "";
+
+  it("creates a building, filling the fields that were left out", async () => {
+    const response = await buildingsRoute.POST(create(INPUT));
+    expect(response.status).toBe(201);
+    const { building } = await response.json();
+    id = String(building.id);
+    expect(response.headers.get("location")).toBe(`/api/buildings/${id}`);
+    expect(building).toMatchObject({ name: "API Office Stuttgart", custom: true, roofAreaM2: 1000, designSupplyTempC: 58, uValues: { wall: 0.4, roof: 0.2, window: 1.1, floor: 0.5 } });
+    expect(building.city.name).toBe("Stuttgart");
+  });
+
+  it("lists, simulates and exports the new building next to the 40 samples", async () => {
+    const { buildings } = await (await buildingsRoute.GET()).json();
+    expect(buildings).toHaveLength(41);
+    expect(buildings.filter((b: { custom: boolean }) => b.custom).map((b: { name: string }) => b.name)).toEqual(["API Office Stuttgart"]);
+    const simulation = await (await simulationRoute.GET(new Request(`${BASE}/buildings/${id}/simulation`), params(id))).json();
+    expect(simulation.annual.jaz).toBeGreaterThan(2.5);
+    const lines = (await (await exportRoute.GET()).text()).trim().split("\r\n");
+    expect(lines).toHaveLength(42);
+    expect(lines.at(-1)).toMatch(/^\d+,API Office Stuttgart,Stuttgart,.*,own$/);
+  });
+
+  it("answers 400 with field paths for invalid input and a body that is not JSON", async () => {
+    const duplicate = await buildingsRoute.POST(create(INPUT));
+    expect(duplicate.status).toBe(400);
+    expect((await duplicate.json()).issues).toEqual([{ path: "name", message: "A building with this name already exists" }]);
+    const invalid = await buildingsRoute.POST(create({ ...INPUT, name: "Other", floors: 0, roofAreaM2: -1, nonsense: 1 }));
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json()).issues.map((i: { path: string }) => i.path).sort()).toEqual(["", "floors", "roofAreaM2"]);
+    expect((await buildingsRoute.POST(create("not json"))).status).toBe(400);
+  });
+
+  it("requires the bearer token when API_TOKEN is set", async () => {
+    vi.stubEnv("API_TOKEN", "secret-token");
+    expect((await buildingsRoute.POST(create({ ...INPUT, name: "Guarded" }))).status).toBe(401);
+    expect((await buildingRoute.DELETE(remove(id), params(id))).status).toBe(401);
+    expect((await buildingRoute.DELETE(remove(id, { authorization: "Bearer wrong" }), params(id))).status).toBe(401);
+  });
+
+  it("refuses to delete a sample building and answers 404 for an unknown one", async () => {
+    const sample = await buildingRoute.DELETE(remove("1"), params("1"));
+    expect(sample.status).toBe(403);
+    expect((await sample.json()).error).toBe("Sample buildings cannot be deleted");
+    expect((await buildingRoute.DELETE(remove("4040"), params("4040"))).status).toBe(404);
+    expect((await buildingRoute.DELETE(remove("x"), params("x"))).status).toBe(404);
+  });
+
+  it("deletes the building and leaves the 40 samples", async () => {
+    const response = await buildingRoute.DELETE(remove(id), params(id));
+    expect(response.status).toBe(204);
+    expect((await buildingRoute.GET(new Request(`${BASE}/buildings/${id}`), params(id))).status).toBe(404);
+    expect((await (await buildingsRoute.GET()).json()).buildings).toHaveLength(40);
   });
 });

@@ -1,6 +1,6 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
-import { NotFoundError, UpstreamError, ValidationError } from "./errors";
+import { ForbiddenError, NotFoundError, UpstreamError, ValidationError } from "./errors";
 
 export class UnauthorizedError extends Error {
   constructor() {
@@ -45,6 +45,9 @@ export async function handle(run: () => Promise<Response>): Promise<Response> {
     }
     if (error instanceof UnauthorizedError) {
       return Response.json({ error: error.message }, { status: 401 });
+    }
+    if (error instanceof ForbiddenError) {
+      return Response.json({ error: error.message }, { status: 403 });
     }
     if (error instanceof NotFoundError) {
       return Response.json({ error: error.message }, { status: 404 });
